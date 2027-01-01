@@ -227,9 +227,9 @@ describe("the level", () => {
 
   /**
    * Holds right, and presses A this many pixels before a hole or a wall.
-   * Runs from this column on. Returns the seconds taken, or where it died.
+   * Runs in these columns. Returns the seconds taken, or where it died.
    */
-  function play(ahead: number, runFrom: number) {
+  function play(ahead: number, runs: [from: number, to: number][]) {
     const world = standing(LEVEL);
     const filled = (col: number, row: number) => !".oSGI".includes(world.tiles[row]?.[col] ?? ".");
     for (let seconds = 0; seconds < 120; seconds += STEP) {
@@ -237,18 +237,27 @@ describe("the level", () => {
       const col = Math.floor((x + HERO_W + ahead) / TILE);
       const row = Math.round((y + HERO_H) / TILE);
       const a = grounded ? !filled(col, row) || filled(col, row - 1) : vy < 0;
-      step(world, { x: 1, y: 0, a, b: x > runFrom * TILE });
+      const b = runs.some(([from, to]) => x > from * TILE && x < to * TILE);
+      step(world, { x: 1, y: 0, a, b });
       if (world.events.includes("win")) return seconds;
       if (world.events.includes("die")) return `died at column ${Math.floor(x / TILE)}`;
     }
     return `stuck at column ${Math.floor(world.hero.x / TILE)}`;
   }
   const finished: unknown = expect.any(Number);
-  it.each([1, 6, 12])("can be walked, pressing A %i pixels early, and run from the gorge", (n) => {
-    expect(play(n, 177)).toEqual(finished);
-  });
+  it.each([1, 6, 12])(
+    "can be walked, pressing A %i pixels early, but for the two wide holes",
+    (n) => {
+      expect(
+        play(n, [
+          [183, 196],
+          [252, 265],
+        ]),
+      ).toEqual(finished);
+    },
+  );
   it.each([1, 12, 24])("can be run all the way, pressing A %i pixels early", (n) => {
-    expect(play(n, 0)).toEqual(finished);
+    expect(play(n, [[0, Infinity]])).toEqual(finished);
   });
 });
 

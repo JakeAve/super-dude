@@ -197,7 +197,7 @@
     margin: 0;
     font-size: var(--text-xl);
     font-weight: var(--weight-bold);
-    line-height: 1;
+    line-height: var(--leading-none);
     text-shadow: var(--drop) var(--drop) 0 var(--color-shadow);
     pointer-events: none;
   }

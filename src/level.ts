@@ -1,5 +1,5 @@
 // The level, in four stretches joined side by side. `parseLevel` in sim.ts says what each letter is.
-// A walking jump clears about five tiles and a running one about eight. Both reach four up.
+// Holes are at most three wide where walking should do, and five where it takes a run.
 // Every hole either goes to the bottom or has sides of two, so nobody gets stuck.
 
 /** A street. Blocks and awnings over safe ground, a dip to practise a gap in, then two real ones. */
@@ -59,11 +59,11 @@ export const RUINS = `
 ..............ooo........ooo.....o........................ooo.................IGGI..
 .........................................................o...o.........o.o.o..IGGI..
 ...o.o.o...........................rrrr........o.o.o.................rrrrrrrrrrrrrrr
-rrrrrrrrrrrrrr...rrrrrrrr...rrrr...rrrr....rrrrrrrrrrrrrr.....rrrrrrrrrrrrrrrrrrrrrr
-rrrrrrrrrrrrrr...rrrrrrrr...rrrr...rrrr....rrrrrrrrrrrrrr.....rrrrrrrrrrrrrrrrrrrrrr
-rrrrrrrrrrrrrr...rrrrrrrr...rrrr...rrrr....rrrrrrrrrrrrrr.....rrrrrrrrrrrrrrrrrrrrrr
-rrrrrrrrrrrrrr...rrrrrrrr...rrrr...rrrr....rrrrrrrrrrrrrr.....rrrrrrrrrrrrrrrrrrrrrr
-rrrrrrrrrrrrrr...rrrrrrrr...rrrr...rrrr....rrrrrrrrrrrrrr.....rrrrrrrrrrrrrrrrrrrrrr
+rrrrrrrrrrrrrr...rrrrrrrr...rrrrr..rrrr...rrrrrrrrrrrrrrr.....rrrrrrrrrrrrrrrrrrrrrr
+rrrrrrrrrrrrrr...rrrrrrrr...rrrrr..rrrr...rrrrrrrrrrrrrrr.....rrrrrrrrrrrrrrrrrrrrrr
+rrrrrrrrrrrrrr...rrrrrrrr...rrrrr..rrrr...rrrrrrrrrrrrrrr.....rrrrrrrrrrrrrrrrrrrrrr
+rrrrrrrrrrrrrr...rrrrrrrr...rrrrr..rrrr...rrrrrrrrrrrrrrr.....rrrrrrrrrrrrrrrrrrrrrr
+rrrrrrrrrrrrrr...rrrrrrrr...rrrrr..rrrr...rrrrrrrrrrrrrrr.....rrrrrrrrrrrrrrrrrrrrrr
 `;
 
 const grids = [VILLAGE, TERRACES, GORGE, RUINS].map((text) => text.trim().split("\n"));
