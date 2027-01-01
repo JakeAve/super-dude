@@ -1,5 +1,5 @@
 import { cameraX, type World } from "./sim";
-import { HERO_H, HERO_W, POP, POP_RISE, TILE, VIEW_H, VIEW_W } from "./tuning";
+import { ENEMY_H, ENEMY_W, HERO_H, HERO_W, POP, POP_RISE, TILE, VIEW_H, VIEW_W } from "./tuning";
 
 const SKY = "#3f6fb5";
 const COIN = "#ffd75e";
@@ -17,6 +17,8 @@ const TILES: Record<string, { body: string; top: string; low?: number }> = {
 };
 const HERO = "#cc4030";
 const FACE = "#fdf6e3";
+const POTATO = "#b98a4e";
+const FROWN = "#3a2410";
 
 /** The picture's size in game pixels, and how many device pixels each one takes. */
 export type View = { w: number; h: number; scale: number; left: number; right: number };
@@ -30,7 +32,7 @@ export function fit(deviceW: number, deviceH: number) {
 /** `part` is how far the moment drawn is between the last two steps. */
 export function draw(
   ctx: CanvasRenderingContext2D,
-  { level, hero, tiles, pops }: World,
+  { level, hero, tiles, pops, enemies, hurt }: World,
   { w, h, left, right }: View,
   part: number,
 ) {
@@ -60,7 +62,19 @@ export function draw(
     }
   for (const { col, row, age } of pops)
     coin(col * TILE - camera, (row - 1) * TILE + down - Math.round((age / POP) * POP_RISE));
-  ctx.fillStyle = HERO;
+  for (const enemy of enemies) {
+    const left = Math.round(enemy.wasX + (enemy.x - enemy.wasX) * part) - camera;
+    const high = enemy.squashed === null ? ENEMY_H : 5;
+    const top = enemy.y + ENEMY_H - high + down;
+    ctx.fillStyle = POTATO;
+    ctx.fillRect(left, top, ENEMY_W, high);
+    ctx.fillStyle = FROWN;
+    const eye = left + (enemy.facing > 0 ? 5 : 2);
+    ctx.fillRect(eye, top + 2, 2, 2);
+    ctx.fillRect(eye + 5, top + 2, 2, 2);
+    if (enemy.squashed === null) ctx.fillRect(eye, top + 8, 7, 2);
+  }
+  ctx.fillStyle = hurt === null ? HERO : FROWN;
   ctx.fillRect(x - camera, y + down, HERO_W, HERO_H);
   ctx.fillStyle = FACE;
   ctx.fillRect(x - camera + (hero.facing > 0 ? HERO_W - 5 : 1), y + down + 4, 4, 4);

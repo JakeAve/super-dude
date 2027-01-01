@@ -1,10 +1,10 @@
 // The rules: no DOM, no canvas. Every number that sets the feel is in tuning.ts.
 import type { Input } from "./input";
 import * as tune from "./tuning";
-import { HERO_H, HERO_W, STEP, TILE } from "./tuning";
+import { ENEMY_H, ENEMY_W, HERO_H, HERO_W, STEP, TILE } from "./tuning";
 
 /**
- * A grid of letters. `.` is air and `S` is where the hero stands at the start.
+ * A grid of letters. `.` is air, `S` is where the hero stands at the start and `p` is a potato.
  * Solid: `#` village and cliff, `t` farming terrace, `r` ruin, `?` block with a coin, `x` spent block.
  * Solid only from above: `=` awning, `-` rope bridge.
  * Touched: `o` coin, `G` the way through the sun gate. `I` is the gate's stone, only for show.
@@ -15,6 +15,8 @@ export type Level = {
   width: number;
   height: number;
   start: { x: number; y: number };
+  /** Where each potato starts. They are `.` in `rows`. */
+  enemies: { x: number; y: number }[];
 };
 export type Hero = {
   /** Top left corner. */
@@ -34,17 +36,33 @@ export type Hero = {
   /** A was down in the last step. */
   held: boolean;
 };
-export type Event = "jump" | "coin" | "bump" | "die" | "win";
+/** A grumpy potato. */
+export type Enemy = {
+  /** Top left corner. It never leaves the ground, so `y` stays as it is. */
+  x: number;
+  y: number;
+  /** Where it was a step ago, for drawing in between. */
+  wasX: number;
+  facing: -1 | 1;
+  /** False until the hero first comes near. */
+  awake: boolean;
+  /** Seconds since it was stomped, or null while it walks. Harmless once stomped, and soon gone. */
+  squashed: number | null;
+};
+export type Event = "jump" | "coin" | "bump" | "stomp" | "hurt" | "die" | "win";
 export type World = {
   level: Level;
   hero: Hero;
   /** The level's letters as they are now: taken coins are `.` and spent blocks are `x`. */
   tiles: string[][];
   coins: number;
+  enemies: Enemy[];
   /** Coins on their way out of a block, only for show. `age` is in seconds. */
   pops: { col: number; row: number; age: number }[];
   /** Seconds since the goal was reached, or null while playing. */
   won: number | null;
+  /** Seconds since a potato hurt the hero, or null while playing. Nothing moves until the restart. */
+  hurt: number | null;
   /** What happened in the last step. */
   events: Event[];
 };
@@ -56,13 +74,19 @@ export function parseLevel(text: string): Level {
   if (rows.some((line) => line.length !== rows[0].length))
     throw new Error("The level's rows are not all the same length.");
   return {
-    rows,
+    rows: rows.map((line) => line.replaceAll("p", ".")),
     width: rows[0].length * TILE,
     height: rows.length * TILE,
     start: {
       x: rows[row].indexOf("S") * TILE + (TILE - HERO_W) / 2,
       y: (row + 1) * TILE - HERO_H,
     },
+    enemies: rows.flatMap((line, row) =>
+      [...line.matchAll(/p/g)].map(({ index }) => ({
+        x: index * TILE + (TILE - ENEMY_W) / 2,
+        y: (row + 1) * TILE - ENEMY_H,
+      })),
+    ),
   };
 }
 
@@ -90,12 +114,21 @@ export const newWorld = (level: Level): World => ({
   hero: heroAt(level.start),
   tiles: level.rows.map((row) => row.split("")),
   coins: 0,
+  enemies: level.enemies.map(({ x, y }) => ({
+    x,
+    y,
+    wasX: x,
+    facing: -1,
+    awake: false,
+    squashed: null,
+  })),
   pops: [],
   won: null,
+  hurt: null,
   events: [],
 });
 
-/** Back to the start with every coin and block as it was. Keeps the events for whoever reads them. */
+/** Back to the start with every coin, block and potato as it was. Keeps the events for whoever reads them. */
 function restart(world: World, held: boolean) {
   const { level, events } = world;
   Object.assign(world, newWorld(level), { events });
@@ -210,26 +243,85 @@ function touch(world: World) {
   }
 }
 
+/** Potatoes walk, and turn where there is a wall or no more floor. */
+function walk({ tiles, hero, enemies }: World) {
+  for (const enemy of enemies) {
+    if (enemy.squashed !== null) {
+      enemy.squashed += STEP;
+      continue;
+    }
+    enemy.awake ||= Math.abs(hero.x - enemy.x) < tune.WAKE;
+    if (!enemy.awake) continue;
+    const x = enemy.x + enemy.facing * tune.ENEMY_WALK * STEP;
+    const col = Math.floor((enemy.facing > 0 ? x + ENEMY_W : x) / TILE);
+    const row = Math.floor(enemy.y / TILE);
+    const floor = solidAt(tiles, col, row + 1) || "=-".includes(tiles[row + 1]?.[col] ?? ".");
+    if (solidAt(tiles, col, row) || !floor) enemy.facing = enemy.facing > 0 ? -1 : 1;
+    else enemy.x = x;
+  }
+}
+
+/** Falling onto the upper part of a potato stomps it. Meeting one lower down hurts. */
+function meet(world: World) {
+  const { hero, enemies, events } = world;
+  const met = enemies.filter(
+    ({ x, y, squashed }) =>
+      squashed === null &&
+      hero.x < x + ENEMY_W &&
+      hero.x + HERO_W > x &&
+      hero.y < y + ENEMY_H &&
+      hero.y + HERO_H > y,
+  );
+  const above = ({ y }: Enemy) => hero.wasY + HERO_H <= y + tune.STOMP_DEPTH;
+  const stomped = hero.y > hero.wasY ? met.filter(above) : [];
+  if (stomped.length) {
+    for (const enemy of stomped) {
+      enemy.squashed = 0;
+      events.push("stomp");
+    }
+    hero.vy = -tune.BOUNCE;
+    // So A makes the bounce higher, and never a second jump.
+    hero.coyote = 0;
+    return;
+  }
+  // Rising with the feet still above one is harmless: a late jump, or a bounce off its neighbor.
+  const deep = ({ x }: Enemy) =>
+    hero.x < x + ENEMY_W - tune.GRAZE && hero.x + HERO_W > x + tune.GRAZE;
+  if (met.some((enemy) => !above(enemy) && deep(enemy))) {
+    world.hurt = 0;
+    events.push("hurt");
+  }
+}
+
 const NOTHING: Input = { x: 0, y: 0, a: false, b: false };
 
 /** Moves the world on by STEP seconds. Read `world.events` after every step, not every frame. */
 export function step(world: World, input: Input) {
   const { level, hero } = world;
   world.events = [];
+  hero.wasX = hero.x;
+  hero.wasY = hero.y;
+  for (const enemy of world.enemies) enemy.wasX = enemy.x;
+  if (world.hurt !== null) {
+    world.hurt += STEP;
+    if (world.hurt > tune.HURT_PAUSE) restart(world, input.a);
+    return;
+  }
   if (world.won !== null) {
     world.won += STEP;
     if (world.won > tune.WIN_PAUSE) return restart(world, input.a);
   }
   const given = world.won === null ? input : NOTHING;
-  hero.wasX = hero.x;
-  hero.wasY = hero.y;
   for (const pop of world.pops) pop.age += STEP;
   world.pops = world.pops.filter((pop) => pop.age < tune.POP);
   // First, so the step that takes off already keeps its speed like the rest of the air.
   jump(world, given);
   steer(hero, given);
   move(world);
+  walk(world);
+  world.enemies = world.enemies.filter(({ squashed }) => (squashed ?? 0) < tune.SQUASH);
   touch(world);
+  if (world.won === null) meet(world);
   if (hero.y > level.height) {
     world.events.push("die");
     restart(world, input.a);

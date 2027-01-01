@@ -38,6 +38,24 @@ export const COYOTE = 0.09;
 /** ...and when A is pressed this long before landing. */
 export const BUFFER = 0.12;
 
+// ---- The potatoes ----
+
+export const ENEMY_W = 14;
+export const ENEMY_H = 14;
+export const ENEMY_WALK = 30;
+/** One sets off once the hero is this close. A bit over half the width a phone shows. */
+export const WAKE = 240;
+/** Feet no deeper than this into one count as on top of it. The rest of its height hurts. */
+export const STOMP_DEPTH = 10;
+/** How far into its side the hero can be before it hurts. */
+export const GRAZE = 3;
+/** Off a stomp. Holding A makes it about three times as high, as with a jump. */
+export const BOUNCE = 320;
+/** How long a stomped one lies flat. */
+export const SQUASH = 0.4;
+/** How long everything stands still after the hero is hurt, before the level starts over. */
+export const HURT_PAUSE = 0.7;
+
 // ---- The level ----
 
 /** How long a coin takes to rise out of a block, and how far it goes. */

@@ -3,15 +3,22 @@ import type { Input } from "./input";
 import { LEVEL } from "./level";
 import { cameraX, type Event, newWorld, parseLevel, step, type World } from "./sim";
 import {
+  BOUNCE,
   BUFFER,
   COYOTE,
+  ENEMY_H,
+  ENEMY_W,
   HERO_H,
   HERO_W,
+  HURT_PAUSE,
   JUMP,
   MAX_FALL,
   RUN,
+  SQUASH,
   STEP,
+  STOMP_DEPTH,
   TILE,
+  WAKE,
   WIN_PAUSE,
 } from "./tuning";
 import { fit } from "./view";
@@ -194,6 +201,157 @@ describe("coins and blocks", () => {
   });
 });
 
+describe("potatoes", () => {
+  const field = (row: string) => [...Array(9).fill(AIR), row.padEnd(60, "."), FLOOR].join("\n");
+  /** The hero above the floor by `up`, with his left edge `dx` from the first potato's. */
+  function over(row: string, up: number, dx = 0) {
+    const world = newWorld(parseLevel(field(row)));
+    world.hero.x = world.enemies[0].x + dx;
+    world.hero.y = 10 * TILE - HERO_H - up;
+    return world;
+  }
+  const upTo = (world: World, event: Event, input: Partial<Input> = {}) => {
+    const all: Event[] = [];
+    for (let i = 0; i < 2 / STEP && !all.includes(event); i++)
+      all.push(...happens(world, STEP, input));
+    return all;
+  };
+  /** How high the hero's feet go after a stomp. */
+  function bounce(a: boolean) {
+    const world = over("S....p", 3 * TILE);
+    world.hero.held = a;
+    expect(upTo(world, "stomp", { a })).toEqual(["stomp"]);
+    const from = world.hero.y;
+    while (world.hero.vy < 0) go(world, STEP, { a });
+    return from - world.hero.y;
+  }
+
+  it("are stomped by landing on one, which lies flat and then goes", () => {
+    const world = over("S....p", 3 * TILE);
+    expect(upTo(world, "stomp")).toEqual(["stomp"]);
+    expect(world.hero.vy).toBe(-BOUNCE);
+    // Back down on the same spot while it lies there.
+    world.hero.vy = 0;
+    expect(happens(world, SQUASH - 3 * STEP)).toEqual([]);
+    expect(world.enemies).toHaveLength(1);
+    go(world, 5 * STEP);
+    expect(world.enemies).toHaveLength(0);
+  });
+
+  it("bounce the hero, higher with A held", () => {
+    expect(bounce(false)).toBeGreaterThan(TILE);
+    expect(bounce(true)).toBeGreaterThan(bounce(false) + TILE);
+  });
+
+  it("do not give a second jump in the air", () => {
+    const world = over("S....p", 3 * TILE);
+    world.hero.coyote = 1;
+    upTo(world, "stomp");
+    expect(happens(world, 0.1, { a: true })).toEqual([]);
+  });
+
+  it("are stomped by the fastest fall and run, coming down anywhere on the upper part", () => {
+    for (const vx of [-RUN, 0, RUN])
+      for (let up = ENEMY_H; up >= ENEMY_H - STOMP_DEPTH; up -= 0.5) {
+        const world = over("S....p", up, vx > 0 ? -HERO_W : vx < 0 ? ENEMY_W : 0);
+        world.hero.vx = vx;
+        world.hero.vy = MAX_FALL;
+        expect(happens(world, STEP, { x: Math.sign(vx) as Input["x"], b: true })).toEqual([
+          "stomp",
+        ]);
+      }
+  });
+
+  it("hurt from the side, walking or running, then everything starts over", () => {
+    for (const b of [false, true]) {
+      const world = standing(field("S.op....p"));
+      world.enemies[1].squashed = 0;
+      expect(upTo(world, "hurt", { x: 1, b })).toEqual(["coin", "hurt"]);
+      const { x, y } = world.hero;
+      expect(happens(world, HURT_PAUSE - 2 * STEP, { x: 1, a: true })).toEqual([]);
+      expect([world.hero.x, world.hero.wasX, world.hero.y]).toEqual([x, x, y]);
+      expect(happens(world, 4 * STEP)).toEqual([]);
+      expect(world.hurt).toBeNull();
+      expect(world.coins).toBe(0);
+      expect(world.hero.x).toBe(world.level.start.x);
+      expect(world.enemies.map((e) => e.squashed)).toEqual([null, null]);
+    }
+  });
+
+  it("hurt when one walks into a hero who stands still", () => {
+    expect(upTo(standing(field("S..p")), "hurt")).toEqual(["hurt"]);
+  });
+
+  it("hurt a hero who rises into one from below", () => {
+    const world = standing(["....", "....", ".p..", "====", "....", ".S..", "####"].join("\n"));
+    world.hero.x = world.enemies[0].x;
+    expect(upTo(world, "hurt", { a: true })).toEqual(["jump", "hurt"]);
+  });
+
+  it("are both stomped when the hero lands on two", () => {
+    const world = over("S....pp", 3 * TILE);
+    expect(upTo(world, "stomp")).toEqual(["stomp", "stomp"]);
+  });
+
+  it("do no harm to a hero who bounces off one onto its neighbor", () => {
+    const world = over("S....pp", ENEMY_H - STOMP_DEPTH + 1, 1);
+    world.hero.vx = RUN;
+    expect(happens(world, STEP, { x: 1, b: true })).toEqual(["stomp"]);
+    const neighbor = world.enemies[1];
+    expect(happens(world, 2 * STEP, { x: 1, b: true })).toEqual([]);
+    expect(world.hero.x + HERO_W).toBeGreaterThan(neighbor.x);
+    expect(world.hero.y + HERO_H).toBeGreaterThan(neighbor.y);
+    expect(neighbor.squashed).toBeNull();
+  });
+
+  it("are stomped as they turn", () => {
+    for (let wait = 0; wait < 10; wait++) {
+      const world = standing(field("S...#......p"));
+      const [potato] = world.enemies;
+      while (potato.facing < 0) go(world, STEP);
+      potato.facing = -1;
+      go(world, wait * STEP);
+      world.hero.x = potato.x - HERO_W / 2;
+      world.hero.y = potato.y - HERO_H - 1;
+      world.hero.vy = MAX_FALL;
+      expect(upTo(world, "stomp")).toEqual(["stomp"]);
+    }
+  });
+
+  it("turn at a wall and at a ledge, and never leave the ground", () => {
+    const world = standing(["S.........", "##........", "...#..p...", "...#####.."].join("\n"));
+    const [potato] = world.enemies;
+    let [least, most] = [Infinity, 0];
+    go(world, 10, {}, () => {
+      least = Math.min(least, potato.x);
+      most = Math.max(most, potato.x);
+    });
+    expect(least).toBeCloseTo(4 * TILE, 0);
+    expect(most).toBeCloseTo(8 * TILE - ENEMY_W, 0);
+    expect(potato.y).toBe(3 * TILE - ENEMY_H);
+  });
+
+  it("stand still until the hero comes near", () => {
+    const world = standing(field(`S${".".repeat(39)}p`));
+    const [potato] = world.enemies;
+    const { x } = potato;
+    go(world, 2);
+    expect(potato.x).toBe(x);
+    world.hero.x = x - WAKE + 1;
+    go(world, 1);
+    expect(potato.x).toBeLessThan(x);
+  });
+
+  it("come back after a fall", () => {
+    const world = standing(["S.........", "##........", "......p...", "...#####.."].join("\n"));
+    const before = newWorld(world.level).enemies;
+    world.enemies = [];
+    world.hero.y = world.level.height + 1;
+    expect(upTo(world, "die")).toEqual(["die"]);
+    expect(world.enemies).toEqual(before);
+  });
+});
+
 describe("the ends of a try", () => {
   it("put everything back after a fall", () => {
     const world = standing(["......", ".?....", "......", "......", ".So...", "###..."].join("\n"));
@@ -225,8 +383,15 @@ describe("the level", () => {
     expect(rows.join("")).toMatch(/^[.S#tr?=\-oGI]+$/);
   });
 
+  it("stands every potato on solid ground", () => {
+    const { rows, enemies } = parseLevel(LEVEL);
+    expect(enemies.length).toBeGreaterThan(5);
+    for (const { x, y } of enemies)
+      expect("#tr").toContain(rows[(y + ENEMY_H) / TILE][Math.floor(x / TILE)]);
+  });
+
   /**
-   * Holds right, and presses A this many pixels before a hole or a wall.
+   * Holds right, and presses A this many pixels before a hole or a wall, and when a potato is near.
    * Runs in these columns. Returns the seconds taken, or where it died.
    */
   function play(ahead: number, runs: [from: number, to: number][]) {
@@ -236,11 +401,15 @@ describe("the level", () => {
       const { x, y, vy, grounded } = world.hero;
       const col = Math.floor((x + HERO_W + ahead) / TILE);
       const row = Math.round((y + HERO_H) / TILE);
-      const a = grounded ? !filled(col, row) || filled(col, row - 1) : vy < 0;
+      const potato = world.enemies.some(
+        (e) => e.squashed === null && e.y + ENEMY_H === row * TILE && e.x > x && e.x - x < 3 * TILE,
+      );
+      const a = grounded ? !filled(col, row) || filled(col, row - 1) || potato : vy < 0;
       const b = runs.some(([from, to]) => x > from * TILE && x < to * TILE);
       step(world, { x: 1, y: 0, a, b });
       if (world.events.includes("win")) return seconds;
-      if (world.events.includes("die")) return `died at column ${Math.floor(x / TILE)}`;
+      if (world.events.includes("die") || world.hurt !== null)
+        return `died at column ${Math.floor(x / TILE)}`;
     }
     return `stuck at column ${Math.floor(world.hero.x / TILE)}`;
   }
