@@ -8,8 +8,9 @@ const CACHE = `super-dude ${SCOPE} `;
 function load(network: () => Promise<Response>, names: string[] = []) {
   const on: Record<string, (event: object) => void> = {};
   const deleted: string[] = [];
+  const match = vi.fn(async () => new Response("old copy"));
   const caches = {
-    open: async () => ({ match: async () => new Response("old copy") }),
+    open: async () => ({ match }),
     keys: async () => names,
     delete: async (name: string) => deleted.push(name),
   };
@@ -22,7 +23,7 @@ function load(network: () => Promise<Response>, names: string[] = []) {
   };
   // oxlint-disable-next-line typescript/no-implied-eval -- runs the shipped worker file itself
   new Function(...Object.keys(browser), code)(...Object.values(browser));
-  return { on, deleted, fetch: browser.fetch };
+  return { on, deleted, match, fetch: browser.fetch };
 }
 
 async function open(worker: ReturnType<typeof load>) {
@@ -44,6 +45,13 @@ describe("the service worker", () => {
   it("opens the copy when the server can't be reached or is failing", async () => {
     expect(await open(load(() => Promise.reject(new Error("offline"))))).toBe("old copy");
     expect(await open(load(async () => new Response("down", { status: 503 })))).toBe("old copy");
+  });
+
+  it("finds a kept file whatever the server said it varies by", async () => {
+    const worker = load(async () => new Response());
+    worker.on.fetch({ request: { method: "GET", mode: "cors" }, respondWith: () => {} });
+    await vi.waitFor(() => expect(worker.match).toHaveBeenCalled());
+    expect(worker.match.mock.calls[0]).toMatchObject([{}, { ignoreVary: true }]);
   });
 
   it("throws away this game's older copies and nothing else", async () => {

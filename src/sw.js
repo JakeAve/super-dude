@@ -34,7 +34,9 @@ addEventListener("activate", (event) => {
 addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
-  const copy = async (what) => (await caches.open(CACHE + VERSION)).match(what);
+  // `ignoreVary`: a server sending `Vary: Origin` would otherwise hide the kept scripts from the page.
+  const copy = async (what) =>
+    (await caches.open(CACHE + VERSION)).match(what, { ignoreVary: true });
   // The page comes from the server when it can, so a refresh gets the newest version. It skips the
   // browser's cache, which may hold a page whose files are gone. Every address under the game is
   // the same page.
