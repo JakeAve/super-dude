@@ -1,6 +1,6 @@
 <script lang="ts">
   import { buttonsAt, Controls, type Input, type Point } from "./input";
-  import { ROOM } from "./room";
+  import { LEVEL } from "./level";
   import { newWorld, parseLevel, step } from "./sim";
   import { CLEAR, LONGEST_FRAME, STEP } from "./tuning";
   import { draw, fit, type View } from "./view";
@@ -13,6 +13,7 @@
   const show = () => (held = controls.held);
   let wide = $state(0);
   let high = $state(0);
+  let coins = $state(0);
   let pad: HTMLElement;
   let ab: HTMLElement;
   let a: HTMLElement;
@@ -120,7 +121,7 @@
 
   function play(canvas: HTMLCanvasElement) {
     const ctx = canvas.getContext("2d")!;
-    const world = newWorld(parseLevel(ROOM));
+    const world = newWorld(parseLevel(LEVEL));
     let view: View;
     let measured = "";
     let last = performance.now();
@@ -134,6 +135,7 @@
       due += Math.min(LONGEST_FRAME, Math.max(0, now - last) / 1000);
       last = now;
       for (; due >= STEP; due -= STEP) step(world, controls.read());
+      coins = world.coins;
       draw(ctx, world, view, due / STEP);
     });
     return () => cancelAnimationFrame(request);
@@ -154,6 +156,7 @@
 <h1 class="sr-only">Super Dude</h1>
 <div class={["game", { touch }]} bind:clientWidth={wide} bind:clientHeight={high} {@attach quiet}>
   <canvas aria-label="Game" {@attach play}></canvas>
+  <p class="coins">S/ {coins}</p>
   <div class="pad" role="img" aria-label="Direction pad" bind:this={pad} {...padSurface}>
     <svg viewBox="0 0 48 48" shape-rendering="crispEdges" aria-hidden="true">
       <path class="base" d="M16 0h16v16h16v16H32v16H16V32H0V16h16z" />
@@ -185,6 +188,18 @@
   canvas {
     display: block;
     image-rendering: pixelated;
+  }
+
+  .coins {
+    position: absolute;
+    inset-block-start: max(var(--space-3), env(safe-area-inset-top));
+    inset-inline-start: max(var(--space-4), env(safe-area-inset-left));
+    margin: 0;
+    font-size: var(--text-xl);
+    font-weight: var(--weight-bold);
+    line-height: var(--leading-none);
+    text-shadow: var(--drop) var(--drop) 0 var(--color-shadow);
+    pointer-events: none;
   }
 
   .pad,

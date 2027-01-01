@@ -6,6 +6,7 @@
   color-scheme: dark;
 
   --font-sans: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
+  --leading-none: 1;
   --leading-normal: 1.5;
 
   --color-bg: #1d1430;

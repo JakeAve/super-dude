@@ -3,7 +3,12 @@ import type { Input } from "./input";
 import * as tune from "./tuning";
 import { HERO_H, HERO_W, STEP, TILE } from "./tuning";
 
-/** A grid of characters: `#` is solid, `S` is where the hero stands at the start, `.` is air. */
+/**
+ * A grid of letters. `.` is air and `S` is where the hero stands at the start.
+ * Solid: `#` village and cliff, `t` farming terrace, `r` ruin, `?` block with a coin, `x` spent block.
+ * Solid only from above: `=` awning, `-` rope bridge.
+ * Touched: `o` coin, `G` the way through the sun gate. `I` is the gate's stone, only for show.
+ */
 export type Level = {
   rows: string[];
   /** In pixels. */
@@ -29,7 +34,20 @@ export type Hero = {
   /** A was down in the last step. */
   held: boolean;
 };
-export type World = { level: Level; hero: Hero };
+export type Event = "jump" | "coin" | "bump" | "die" | "win";
+export type World = {
+  level: Level;
+  hero: Hero;
+  /** The level's letters as they are now: taken coins are `.` and spent blocks are `x`. */
+  tiles: string[][];
+  coins: number;
+  /** Coins on their way out of a block, only for show. `age` is in seconds. */
+  pops: { col: number; row: number; age: number }[];
+  /** Seconds since the goal was reached, or null while playing. */
+  won: number | null;
+  /** What happened in the last step. */
+  events: Event[];
+};
 
 export function parseLevel(text: string): Level {
   const rows = text.trim().split("\n");
@@ -49,8 +67,8 @@ export function parseLevel(text: string): Level {
 }
 
 /** Past either end is solid. Above and below is air. */
-export function solidAt({ rows }: Level, col: number, row: number) {
-  return col < 0 || col >= rows[0].length || rows[row]?.[col] === "#";
+function solidAt(tiles: string[][], col: number, row: number) {
+  return col < 0 || col >= tiles[0].length || "#tr?x".includes(tiles[row]?.[col] ?? ".");
 }
 
 const heroAt = ({ x, y }: { x: number; y: number }): Hero => ({
@@ -67,7 +85,23 @@ const heroAt = ({ x, y }: { x: number; y: number }): Hero => ({
   held: false,
 });
 
-export const newWorld = (level: Level): World => ({ level, hero: heroAt(level.start) });
+export const newWorld = (level: Level): World => ({
+  level,
+  hero: heroAt(level.start),
+  tiles: level.rows.map((row) => row.split("")),
+  coins: 0,
+  pops: [],
+  won: null,
+  events: [],
+});
+
+/** Back to the start with every coin and block as it was. Keeps the events for whoever reads them. */
+function restart(world: World, held: boolean) {
+  const { level, events } = world;
+  Object.assign(world, newWorld(level), { events });
+  // Still held, so a jump held until now does not start another.
+  world.hero.held = held;
+}
 
 const toward = (from: number, to: number, by: number) =>
   from < to ? Math.min(to, from + by) : Math.max(to, from - by);
@@ -97,7 +131,7 @@ function steer(hero: Hero, { x, b }: Input) {
   hero.vx = toward(vx, x * top, rate * STEP);
 }
 
-function jump(hero: Hero, { a }: Input) {
+function jump({ hero, events }: World, { a }: Input) {
   hero.coyote = hero.grounded ? tune.COYOTE : hero.coyote - STEP;
   hero.buffer = a && !hero.held ? tune.BUFFER : hero.buffer - STEP;
   hero.held = a;
@@ -105,33 +139,55 @@ function jump(hero: Hero, { a }: Input) {
     hero.vy = -tune.JUMP;
     hero.coyote = hero.buffer = 0;
     hero.grounded = false;
+    events.push("jump");
   }
   const gravity = hero.vy >= 0 ? tune.FALL_GRAVITY : a ? tune.RISE_GRAVITY : tune.CUT_GRAVITY;
   hero.vy = Math.min(tune.MAX_FALL, hero.vy + gravity * STEP);
 }
 
-/** True if the hero's box overlaps anything solid. Only touching does not count. */
-function blocked(level: Level, { x, y }: Hero) {
+/** The tiles the hero's box overlaps. Only touching does not count. */
+function under({ x, y }: Hero) {
+  const found: { col: number; row: number }[] = [];
   for (let row = Math.floor(y / TILE); row * TILE < y + HERO_H; row++)
-    for (let col = Math.floor(x / TILE); col * TILE < x + HERO_W; col++)
-      if (solidAt(level, col, row)) return true;
-  return false;
+    for (let col = Math.floor(x / TILE); col * TILE < x + HERO_W; col++) found.push({ col, row });
+  return found;
+}
+
+/** The hero's head hit this row. The tile over most of it takes the hit. */
+function bump(world: World, row: number) {
+  const { tiles, hero, pops, events } = world;
+  const middle = Math.floor((hero.x + HERO_W / 2) / TILE);
+  const col = [middle, middle - 1, middle + 1].find(
+    (col) => col * TILE < hero.x + HERO_W && (col + 1) * TILE > hero.x && solidAt(tiles, col, row),
+  );
+  if (col === undefined || tiles[row]?.[col] !== "?") return;
+  tiles[row][col] = "x";
+  pops.push({ col, row, age: 0 });
+  events.push("bump", "coin");
+  world.coins++;
 }
 
 /** One way at a time. No step is as long as a tile, so nothing is passed through. */
-function move(level: Level, hero: Hero) {
+function move(world: World) {
+  const { tiles, hero } = world;
+  const solid = ({ col, row }: { col: number; row: number }) => solidAt(tiles, col, row);
   hero.x += hero.vx * STEP;
-  if (blocked(level, hero)) {
+  if (under(hero).some(solid)) {
     hero.x =
       hero.vx > 0
         ? Math.floor((hero.x + HERO_W) / TILE) * TILE - HERO_W
         : Math.ceil(hero.x / TILE) * TILE;
     hero.vx = 0;
   }
+  const feet = hero.y + HERO_H;
   hero.y += hero.vy * STEP;
   hero.grounded = false;
-  if (blocked(level, hero)) {
+  /** An awning or a bridge holds the hero up only if his feet were above it. */
+  const ledge = ({ col, row }: { col: number; row: number }) =>
+    hero.vy > 0 && feet <= row * TILE && "=-".includes(tiles[row]?.[col] ?? ".");
+  if (under(hero).some((at) => solid(at) || ledge(at))) {
     hero.grounded = hero.vy > 0;
+    if (!hero.grounded) bump(world, Math.floor(hero.y / TILE));
     hero.y = hero.grounded
       ? Math.floor((hero.y + HERO_H) / TILE) * TILE - HERO_H
       : Math.ceil(hero.y / TILE) * TILE;
@@ -139,17 +195,45 @@ function move(level: Level, hero: Hero) {
   }
 }
 
-/** Moves the world on by STEP seconds. */
+/** Takes the coins the hero touches, and notices the goal. */
+function touch(world: World) {
+  for (const { col, row } of under(world.hero)) {
+    const tile = world.tiles[row]?.[col];
+    if (tile === "o") {
+      world.tiles[row][col] = ".";
+      world.coins++;
+      world.events.push("coin");
+    } else if (tile === "G" && world.won === null) {
+      world.won = 0;
+      world.events.push("win");
+    }
+  }
+}
+
+const NOTHING: Input = { x: 0, y: 0, a: false, b: false };
+
+/** Moves the world on by STEP seconds. Read `world.events` after every step, not every frame. */
 export function step(world: World, input: Input) {
   const { level, hero } = world;
+  world.events = [];
+  if (world.won !== null) {
+    world.won += STEP;
+    if (world.won > tune.WIN_PAUSE) return restart(world, input.a);
+  }
+  const given = world.won === null ? input : NOTHING;
   hero.wasX = hero.x;
   hero.wasY = hero.y;
+  for (const pop of world.pops) pop.age += STEP;
+  world.pops = world.pops.filter((pop) => pop.age < tune.POP);
   // First, so the step that takes off already keeps its speed like the rest of the air.
-  jump(hero, input);
-  steer(hero, input);
-  move(level, hero);
-  // Still held, so a jump held through the fall does not start another.
-  if (hero.y > level.height) world.hero = { ...heroAt(level.start), held: hero.held };
+  jump(world, given);
+  steer(hero, given);
+  move(world);
+  touch(world);
+  if (hero.y > level.height) {
+    world.events.push("die");
+    restart(world, input.a);
+  }
 }
 
 /**
