@@ -9,6 +9,22 @@
   --leading-normal: 1.5;
 
   --color-bg: #1d1430;
-  --color-sky: #3f6fb5;
   --color-text: #fdf6e3;
+  --color-surface: #fdf6e3;
+  --color-text-on-surface: #1d1430;
+  --color-accent: #cc4030;
+  --color-shadow: #1d1430;
+
+  --text-xl: 1.5rem;
+  --weight-bold: 700;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --circle: 50%;
+  --drop: 3px;
+
+  /* The touch controls. */
+  --pad: 9.5rem;
+  --round: 4.25rem;
+  --see-controls: 0.75;
 }
