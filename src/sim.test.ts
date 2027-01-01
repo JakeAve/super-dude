@@ -1,8 +1,19 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { Input } from "./input";
-import { ROOM } from "./room";
-import { cameraX, newWorld, parseLevel, step, type World } from "./sim";
-import { BUFFER, COYOTE, HERO_H, HERO_W, JUMP, MAX_FALL, RUN, STEP, TILE } from "./tuning";
+import { LEVEL } from "./level";
+import { cameraX, type Event, newWorld, parseLevel, step, type World } from "./sim";
+import {
+  BUFFER,
+  COYOTE,
+  HERO_H,
+  HERO_W,
+  JUMP,
+  MAX_FALL,
+  RUN,
+  STEP,
+  TILE,
+  WIN_PAUSE,
+} from "./tuning";
 import { fit } from "./view";
 
 const AIR = ".".repeat(60);
@@ -142,17 +153,102 @@ describe("solid tiles", () => {
   });
 });
 
-describe("the test room", () => {
-  it("starts on the ground, and puts the hero back after a fall", () => {
-    const world = standing(ROOM);
-    const { x } = world.level.start;
-    let farthest = 0;
-    go(world, 3, { x: 1 }, () => (farthest = Math.max(farthest, world.hero.x)));
-    expect(farthest).toBeGreaterThan(10 * TILE);
-    expect(farthest).toBeLessThan(13 * TILE);
-    go(world, 1);
-    expect(world.hero.x).toBeGreaterThanOrEqual(x);
+describe("ledges", () => {
+  it("let the hero up through them, and hold him on top", () => {
+    const world = standing(["....", "....", "====", "....", ".S..", "####"].join("\n"));
+    go(world, 1, { a: true });
     expect(world.hero.grounded).toBe(true);
+    expect(world.hero.y).toBe(2 * TILE - HERO_H);
+  });
+});
+
+/** Like `go`, and returns everything that happened. */
+function happens(world: World, seconds: number, input: Partial<Input> = {}) {
+  const all: Event[] = [];
+  go(world, seconds, input, () => all.push(...world.events));
+  return all;
+}
+
+describe("coins and blocks", () => {
+  it("give a block's coin once, then it is spent", () => {
+    const world = standing(["....", ".?..", "....", "....", ".S..", "####"].join("\n"));
+    expect(happens(world, 0.5, { a: true })).toEqual(["jump", "bump", "coin"]);
+    expect(world.tiles[1][1]).toBe("x");
+    go(world, 0.1);
+    expect(happens(world, 0.5, { a: true })).toEqual(["jump"]);
+    expect(world.coins).toBe(1);
+  });
+
+  it("hit only the block over most of the hero's head", () => {
+    const world = standing(["....", ".??.", "....", "....", ".S..", "####"].join("\n"));
+    world.hero.x = 2 * TILE - HERO_W / 2 + 2;
+    go(world, 0.5, { a: true });
+    expect(world.tiles[1].join("")).toBe(".?x.");
+  });
+
+  it("take a coin once", () => {
+    const world = standing("S.o..\n#####");
+    expect(happens(world, 1, { x: 1 })).toEqual(["coin"]);
+    expect(happens(world, 1, { x: -1 })).toEqual([]);
+    expect(world.coins).toBe(1);
+  });
+});
+
+describe("the ends of a try", () => {
+  it("put everything back after a fall", () => {
+    const world = standing(["......", ".?....", "......", "......", ".So...", "###..."].join("\n"));
+    go(world, 0.5, { a: true });
+    const all = happens(world, 0.3, { x: 1 });
+    expect(world.coins).toBe(2);
+    while (!all.includes("die")) all.push(...happens(world, STEP, { x: 1 }));
+    expect(world.coins).toBe(0);
+    expect(world.tiles).toEqual(world.level.rows.map((row) => row.split("")));
+    expect(world.hero.x).toBe(world.level.start.x);
+  });
+
+  it("stop the hero at the goal, then start over", () => {
+    const world = standing("SoG.....\n########");
+    expect(happens(world, WIN_PAUSE, { x: 1, b: true })).toEqual(["coin", "win"]);
+    expect(world.hero.vx).toBe(0);
+    expect(world.won).not.toBeNull();
+    go(world, 0.5);
+    expect(world.won).toBeNull();
+    expect(world.coins).toBe(0);
+    expect(world.hero.x).toBe(world.level.start.x);
+  });
+});
+
+describe("the level", () => {
+  it("has rows of one length, and only letters the game knows", () => {
+    const { rows } = parseLevel(LEVEL);
+    expect(new Set(rows.map((row) => row.length)).size).toBe(1);
+    expect(rows.join("")).toMatch(/^[.S#tr?=\-oGI]+$/);
+  });
+
+  /**
+   * Holds right, and presses A this many pixels before a hole or a wall.
+   * Runs from this column on. Returns the seconds taken, or where it died.
+   */
+  function play(ahead: number, runFrom: number) {
+    const world = standing(LEVEL);
+    const filled = (col: number, row: number) => !".oSGI".includes(world.tiles[row]?.[col] ?? ".");
+    for (let seconds = 0; seconds < 120; seconds += STEP) {
+      const { x, y, vy, grounded } = world.hero;
+      const col = Math.floor((x + HERO_W + ahead) / TILE);
+      const row = Math.round((y + HERO_H) / TILE);
+      const a = grounded ? !filled(col, row) || filled(col, row - 1) : vy < 0;
+      step(world, { x: 1, y: 0, a, b: x > runFrom * TILE });
+      if (world.events.includes("win")) return seconds;
+      if (world.events.includes("die")) return `died at column ${Math.floor(x / TILE)}`;
+    }
+    return `stuck at column ${Math.floor(world.hero.x / TILE)}`;
+  }
+  const finished: unknown = expect.any(Number);
+  it.each([1, 6, 12])("can be walked, pressing A %i pixels early, and run from the gorge", (n) => {
+    expect(play(n, 177)).toEqual(finished);
+  });
+  it.each([1, 12, 24])("can be run all the way, pressing A %i pixels early", (n) => {
+    expect(play(n, 0)).toEqual(finished);
   });
 });
 

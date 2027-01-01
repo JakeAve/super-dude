@@ -38,6 +38,14 @@ export const COYOTE = 0.09;
 /** ...and when A is pressed this long before landing. */
 export const BUFFER = 0.12;
 
+// ---- The level ----
+
+/** How long a coin takes to rise out of a block, and how far it goes. */
+export const POP = 0.4;
+export const POP_RISE = 24;
+/** How long the hero stands in the gate before the level starts over. */
+export const WIN_PAUSE = 2;
+
 // ---- Touch: the pad, where 1 is from its middle to the end of an arm ----
 
 /** How far from the middle a thumb does something. */
