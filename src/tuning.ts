@@ -1,0 +1,61 @@
+// Every number that decides how the game feels. Change it here.
+// Distances are in game pixels, times in seconds, speeds in pixels a second.
+
+// ---- The world ----
+
+export const TILE = 16;
+export const HERO_W = 12;
+export const HERO_H = 22;
+/** The game moves in steps this long. */
+export const STEP = 1 / 120;
+/** A frame slower than this slows the game down instead of jumping ahead. */
+export const LONGEST_FRAME = 0.1;
+
+// ---- Running ----
+
+export const WALK = 90;
+export const RUN = 165;
+/** How quickly the hero speeds up, stops with nothing held, and turns around. */
+export const ACCEL = 700;
+export const FRICTION = 900;
+export const TURN = 1700;
+/** The same in the air. */
+export const AIR_ACCEL = 550;
+export const AIR_FRICTION = 200;
+export const AIR_TURN = 1000;
+
+// ---- Jumping ----
+
+/** Together these two make a fully held jump a little over four tiles high. */
+export const JUMP = 360;
+export const RISE_GRAVITY = 950;
+/** On the way up once A is let go. Higher makes a tap a smaller hop. */
+export const CUT_GRAVITY = 2850;
+export const FALL_GRAVITY = 1500;
+export const MAX_FALL = 330;
+/** A jump still works this long after walking off a ledge... */
+export const COYOTE = 0.09;
+/** ...and when A is pressed this long before landing. */
+export const BUFFER = 0.12;
+
+// ---- Touch: the pad, where 1 is from its middle to the end of an arm ----
+
+/** How far from the middle a thumb does something. */
+export const PAD_DEAD = 0.18;
+/** Past this, left or right counts even when the thumb is mostly up or down. */
+export const PAD_ARM = 0.34;
+/** Left or right, once held, lasts until the thumb is this close to the middle line. */
+export const PAD_KEEP = 0.06;
+
+// ---- Touch: A and B ----
+
+/** How far a button reaches, in its own radii. Above about 1.2, a thumb between them presses both. */
+export const REACH = 1.55;
+
+// ---- The picture ----
+
+/** The least of the world to show. The rest of the screen shows more of it. */
+export const VIEW_H = 192;
+export const VIEW_W = 240;
+/** Room kept between the hero and the controls at the ends of a level. */
+export const CLEAR = 8;
