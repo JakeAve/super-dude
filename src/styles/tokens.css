@@ -1,0 +1,14 @@
+/*
+ * Every color, size and duration used in styles. Built for a phone on its side.
+ * Placeholder palette after the Andes; the art pass may change the values.
+ */
+:root {
+  color-scheme: dark;
+
+  --font-sans: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
+  --leading-normal: 1.5;
+
+  --color-bg: #1d1430;
+  --color-sky: #3f6fb5;
+  --color-text: #fdf6e3;
+}
