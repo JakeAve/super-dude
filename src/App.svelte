@@ -4,6 +4,8 @@
   import { buttonsAt, Controls, type Input, type Point } from "./input";
   import { LEVEL } from "./level";
   import { newWorld, parseLevel, step } from "./sim";
+  import SoundButton from "./SoundButton.svelte";
+  import { hear } from "./sounds";
   import { CLEAR, LONGEST_FRAME, STEP } from "./tuning";
   import { draw, fit, type View } from "./view";
 
@@ -136,7 +138,10 @@
       measured = size;
       due += Math.min(LONGEST_FRAME, Math.max(0, now - last) / 1000);
       last = now;
-      for (; due >= STEP; due -= STEP) step(world, controls.read());
+      for (; due >= STEP; due -= STEP) {
+        step(world, controls.read());
+        hear(world.events);
+      }
       coins = world.coins;
       draw(ctx, world, view, due / STEP);
     });
@@ -174,6 +179,7 @@
     <span class={["a", { on: held.a }]} bind:this={a}>A</span>
   </div>
 </div>
+<SoundButton />
 
 <style>
   .game {
