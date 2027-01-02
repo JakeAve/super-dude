@@ -342,7 +342,10 @@ function land({ hero, level, condors, events }: World, feet: number) {
   }
 }
 
-/** A condor flies while it alone holds the hero, who cannot walk off its front on the way, waits while he is in the air over it, else goes back. */
+/**
+ * A condor flies while it alone holds the hero, who cannot walk off its front on the way.
+ * It waits while he is in the air over it, and else goes back.
+ */
 function fly({ tiles, hero, condors }: World) {
   const row = Math.floor((hero.y + HERO_H) / TILE);
   const held = under(hero).some(({ col }) => solidAt(tiles, col, row));
@@ -352,9 +355,12 @@ function fly({ tiles, hero, condors }: World) {
     if (above && !ridden) continue;
     const x = toward(condor.x, ridden ? condor.to : condor.from, tune.CONDOR_FLY * STEP);
     if (ridden) {
-      hero.x += x - condor.x;
+      const carried = x - condor.x;
+      hero.x += carried;
       // Holding right is what a player does, and should not drop him in the gorge.
-      if (x !== condor.to) hero.x = Math.min(hero.x, x + CONDOR_NECK - HERO_W);
+      // One who landed further forward stays there, and goes no further.
+      const front = Math.max(x + CONDOR_NECK - HERO_W, hero.wasX + carried);
+      if (x !== condor.to) hero.x = Math.min(hero.x, front);
     }
     condor.x = x;
   }

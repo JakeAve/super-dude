@@ -418,6 +418,14 @@ describe("condors", () => {
     expect(world.hero.y).toBe(9 * TILE - HERO_H + TILE);
   });
 
+  it("leave a hero who lands by its head where he landed", () => {
+    const { world, condor } = aboard();
+    const x = condor.x + CONDOR_W - HERO_W;
+    Object.assign(world.hero, { x, y: condor.y - HERO_H - 1, grounded: false });
+    go(world, 0.3);
+    expect(world.hero.x - condor.x).toBeCloseTo(CONDOR_W - HERO_W, 0);
+  });
+
   it("wait under a hero who jumps straight up, and catch him again", () => {
     const { world, condor } = aboard();
     const at = condor.x;
