@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { Input } from "./input";
-import { LEVEL } from "./level";
+import { LEVELS } from "./level";
 import { cameraX, type Event, newWorld, parseLevel, step, type World } from "./sim";
 import {
   BOUNCE,
@@ -384,59 +384,68 @@ describe("the ends of a try", () => {
   });
 });
 
-describe("the level", () => {
-  it("has rows of one length, and only letters the game knows", () => {
-    const { rows } = parseLevel(LEVEL);
-    expect(new Set(rows.map((row) => row.length)).size).toBe(1);
-    expect(rows.join("")).toMatch(/^[.S#tr?=\-oGI]+$/);
-  });
+/** Where the bot below has to run in each level, by column, for the holes too wide to walk over. */
+const RUNS: [from: number, to: number][][] = [
+  [
+    [183, 196],
+    [252, 265],
+  ],
+  [[76, 88]],
+];
 
-  it("stands every potato on solid ground", () => {
-    const { rows, enemies } = parseLevel(LEVEL);
-    expect(enemies.length).toBeGreaterThan(5);
-    for (const { x, y } of enemies)
-      expect("#tr").toContain(rows[(y + ENEMY_H) / TILE][Math.floor(x / TILE)]);
-  });
+describe.each(LEVELS.map(({ text }, i) => ({ text, runs: RUNS[i] ?? [] })))(
+  "level %$",
+  ({ text, runs }) => {
+    it("has rows of one length, and only letters the game knows", () => {
+      const { rows } = parseLevel(text);
+      expect(new Set(rows.map((row) => row.length)).size).toBe(1);
+      expect(rows.join("")).toMatch(/^[.S#tr?=\-oGI]+$/);
+    });
 
-  /**
-   * Holds right, and presses A this many pixels before a hole or a wall, and when a potato is near.
-   * Runs in these columns. Returns the seconds taken, or where it died.
-   */
-  function play(ahead: number, runs: [from: number, to: number][]) {
-    const world = standing(LEVEL);
-    const filled = (col: number, row: number) => !".oSGI".includes(world.tiles[row]?.[col] ?? ".");
-    for (let seconds = 0; seconds < 120; seconds += STEP) {
-      const { x, y, vy, grounded } = world.hero;
-      const col = Math.floor((x + HERO_W + ahead) / TILE);
-      const row = Math.round((y + HERO_H) / TILE);
-      const potato = world.enemies.some(
-        (e) => e.squashed === null && e.y + ENEMY_H === row * TILE && e.x > x && e.x - x < 3 * TILE,
-      );
-      const a = grounded ? !filled(col, row) || filled(col, row - 1) || potato : vy < 0;
-      const b = runs.some(([from, to]) => x > from * TILE && x < to * TILE);
-      step(world, { x: 1, y: 0, a, b });
-      if (world.events.includes("win")) return seconds;
-      if (world.events.includes("die") || world.hurt !== null)
-        return `died at column ${Math.floor(x / TILE)}`;
+    it("stands every potato on solid ground", () => {
+      const { rows, enemies } = parseLevel(text);
+      expect(enemies.length).toBeGreaterThan(0);
+      for (const { x, y } of enemies)
+        expect("#tr").toContain(rows[(y + ENEMY_H) / TILE][Math.floor(x / TILE)]);
+    });
+
+    /**
+     * Holds right, and presses A this many pixels before a hole or a wall, and when a potato is near.
+     * Runs in these columns. Returns the seconds taken, or where it died.
+     */
+    function play(ahead: number, runs: [from: number, to: number][]) {
+      const world = standing(text);
+      const filled = (col: number, row: number) =>
+        !".oSGI".includes(world.tiles[row]?.[col] ?? ".");
+      for (let seconds = 0; seconds < 120; seconds += STEP) {
+        const { x, y, vy, grounded } = world.hero;
+        const col = Math.floor((x + HERO_W + ahead) / TILE);
+        const row = Math.round((y + HERO_H) / TILE);
+        const potato = world.enemies.some(
+          (e) =>
+            e.squashed === null && e.y + ENEMY_H === row * TILE && e.x > x && e.x - x < 3 * TILE,
+        );
+        const a = grounded ? !filled(col, row) || filled(col, row - 1) || potato : vy < 0;
+        const b = runs.some(([from, to]) => x > from * TILE && x < to * TILE);
+        step(world, { x: 1, y: 0, a, b });
+        if (world.events.includes("win")) return seconds;
+        if (world.events.includes("die") || world.hurt !== null)
+          return `died at column ${Math.floor(x / TILE)}`;
+      }
+      return `stuck at column ${Math.floor(world.hero.x / TILE)}`;
     }
-    return `stuck at column ${Math.floor(world.hero.x / TILE)}`;
-  }
-  const finished: unknown = expect.any(Number);
-  it.each([1, 6, 12])(
-    "can be walked, pressing A %i pixels early, but for the two wide holes",
-    (n) => {
-      expect(
-        play(n, [
-          [183, 196],
-          [252, 265],
-        ]),
-      ).toEqual(finished);
-    },
-  );
-  it.each([1, 12, 24])("can be run all the way, pressing A %i pixels early", (n) => {
-    expect(play(n, [[0, Infinity]])).toEqual(finished);
-  });
-});
+    const finished: unknown = expect.any(Number);
+    it.each([1, 6, 12])(
+      "can be walked, pressing A %i pixels early, but for the wide holes",
+      (n) => {
+        expect(play(n, runs)).toEqual(finished);
+      },
+    );
+    it.each([1, 12, 24])("can be run all the way, pressing A %i pixels early", (n) => {
+      expect(play(n, [[0, Infinity]])).toEqual(finished);
+    });
+  },
+);
 
 describe("the picture", () => {
   it("follows the hero and stops at both ends", () => {

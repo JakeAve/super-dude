@@ -2,10 +2,10 @@ import { makeBackdrop } from "./art/backdrop";
 import { HERO, HERO_LEFT, HERO_TOP } from "./art/hero";
 import { blit, canvasOf, flip, INK, tint, type Sprite } from "./art/pixels";
 import { POTATO, POTATO_LEFT, POTATO_TOP } from "./art/potato";
-import { PLACES, POLE, SCENERY } from "./art/scenery";
+import { POLE, SCENERY } from "./art/scenery";
 import { TITLE } from "./art/title";
 import { GATE, GROUND, SHADE, TILES } from "./art/tiles";
-import { GORGE, TERRACES, VILLAGE } from "./level";
+import type { Stage } from "./level";
 import { cameraX, type World } from "./sim";
 import { POP, POP_RISE, TILE, VIEW_H, VIEW_W } from "./tuning";
 
@@ -15,11 +15,6 @@ const WADDLE = 5;
 /** Coin frames a second. */
 const SPIN = 8;
 
-/** The columns where the terraces, the gorge and the ruins start. */
-const [terraces, gorge, ruins] = [VILLAGE, TERRACES, GORGE].reduce<number[]>(
-  (starts, text) => [...starts, (starts.at(-1) ?? 0) + text.trim().indexOf("\n")],
-  [],
-);
 const solid = (tile: string | undefined) => tile !== undefined && "#tr".includes(tile);
 const walls = Object.fromEntries(
   Object.entries(GROUND).map(([name, { wall }]) => [name, SHADE.map((t) => tint(wall, INK, t))]),
@@ -34,7 +29,9 @@ function facing(s: Sprite, way: -1 | 1) {
 const frame = (frames: Sprite[], n: number) =>
   frames[((Math.floor(n) % frames.length) + frames.length) % frames.length];
 
+/** Only the level being drawn has one, as each is a big picture. */
 let backdrop: ReturnType<typeof makeBackdrop>;
+let behind: Stage | undefined;
 
 /** Which of his frames the hero is in, `x` being how far along he is. */
 function heroFrame({ hero, hurt, won }: World, x: number) {
@@ -56,6 +53,7 @@ export function fit(deviceW: number, deviceH: number) {
 /** `part` is how far the moment drawn is between the last two steps. `time`, in seconds, turns the coins. */
 export function draw(
   ctx: CanvasRenderingContext2D,
+  stage: Stage,
   world: World,
   { w, h, left, right }: View,
   part: number,
@@ -76,10 +74,13 @@ export function draw(
   };
   const seen = { from: Math.floor(camera / TILE), to: Math.ceil((camera + w) / TILE) };
 
-  backdrop ??= makeBackdrop([terraces * TILE, gorge * TILE, ruins * TILE], level.width);
+  const [terraces, gorge, ruins] = stage.starts;
+  if (behind !== stage)
+    backdrop = makeBackdrop([terraces * TILE, gorge * TILE, ruins * TILE], level.width);
+  behind = stage;
   backdrop(ctx, camera, down, w, time);
 
-  for (const [what, col] of PLACES) {
+  for (const [what, col] of stage.scenery) {
     const s = SCENERY[what];
     const at = col * TILE - camera;
     if (at > w || at + s.w < 0) continue;

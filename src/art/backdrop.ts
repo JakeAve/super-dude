@@ -183,12 +183,15 @@ const MORNING = ["#5fa4dc", "#a8d3ee", "#e2eef0"];
 const LATE = ["#5a8fd0", "#b3c8e6", "#ffe0b8"];
 const BANDS = 26;
 
+/** The same behind every level. */
+let far: Layer[] | undefined;
+
 export function makeBackdrop(parts: Parts, levelW: number) {
-  const layers: Layer[] = [
+  far ??= [
     { sprite: peaks(), speed: FAR },
     { sprite: hills(), speed: MID },
-    { sprite: near(parts, levelW), speed: NEAR, lead: LEAD },
   ];
+  const layers: Layer[] = [...far, { sprite: near(parts, levelW), speed: NEAR, lead: LEAD }];
   /** `down` is where the top of the level is, and `time` is in seconds. */
   return (ctx: CanvasRenderingContext2D, camera: number, down: number, w: number, time: number) => {
     const late = Math.min(1, Math.max(0, camera / levelW));

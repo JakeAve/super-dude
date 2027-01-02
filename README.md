@@ -32,7 +32,8 @@ Svelte and an HTML canvas, built with [Vite+](https://viteplus.dev). Run `npm in
 Where things are, in `src/`:
 
 - `sim.ts`: the rules
-- `level.ts`: the level, as text
+- `level.ts`: the levels, as text, in the order they are played
+- `progress.ts`: remembers the level reached
 - `tuning.ts`: every number that sets the feel
 - `game.ts`: the screens, and what the controls do on each
 - `tune.ts`: the music's notes, and `sounds.ts`: the effects

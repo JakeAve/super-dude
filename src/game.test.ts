@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vite-plus/test";
 import { clock, Game } from "./game";
+import { LEVELS } from "./level";
 import type { Event } from "./sim";
 import { TILE, WIN_PAUSE } from "./tuning";
 
 /** What happened, and a game on its title screen. */
-function open() {
+function open(reached = 0) {
   const heard: Event[] = [];
-  return { heard, game: new Game((events) => heard.push(...events)) };
+  return { heard, game: new Game((events) => heard.push(...events), reached) };
 }
-function playing() {
-  const all = open();
+function playing(reached = 0) {
+  const all = open(reached);
   all.game.pick("start");
   return all;
 }
@@ -25,6 +26,17 @@ function tap(game: Game, key: string) {
   game.controls.keyUp(key);
   game.menu();
 }
+
+/** Puts the hero in the gate and waits for the results. */
+function win(game: Game) {
+  const { rows } = game.world.level;
+  const row = rows.findLastIndex((line) => line.includes("G"));
+  Object.assign(game.world.hero, { x: rows[row].indexOf("G") * TILE, y: row * TILE - 8 });
+  wait(game, WIN_PAUSE + 0.5);
+  expect(game.screen).toBe("win");
+}
+const text = (game: Game) => game.world.level.rows.join("\n");
+const LAST = LEVELS.length - 1;
 
 describe("the title", () => {
   it("waits, and then the press that starts does not jump", () => {
@@ -139,6 +151,36 @@ describe("a win", () => {
     tap(game, "Enter");
     expect(game.screen).toBe("play");
     expect([game.world.coins, game.world.time]).toEqual([0, 0]);
+  });
+
+  it("leads to the next level, which the title screen then starts too", () => {
+    const { game } = playing();
+    const first = text(game);
+    win(game);
+    expect([game.level, game.reached]).toEqual([0, 1]);
+    game.pick("again");
+    expect([game.level, text(game)]).toEqual([0, first]);
+    win(game);
+    game.pick("next");
+    expect([game.screen, game.level, game.world.time]).toEqual(["play", 1, 0]);
+    expect(text(game)).not.toBe(first);
+
+    const { game: other } = playing();
+    win(other);
+    other.pick("title");
+    other.pick("start");
+    expect([other.level, text(other)]).toEqual([1, text(game)]);
+  });
+
+  it("of the last level has no next one, and the title screen starts from the first again", () => {
+    const { game } = playing(LAST);
+    expect(game.level).toBe(LAST);
+    win(game);
+    expect(game.choices).toEqual(["again", "title"]);
+    game.pick("next");
+    expect(game.screen).toBe("win");
+    game.pick("title");
+    expect([game.level, text(game)]).toEqual([0, text(open().game)]);
   });
 
   it("gives the time in minutes and seconds", () => {

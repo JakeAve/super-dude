@@ -1,22 +1,28 @@
 // Which screen is showing, and what the controls do on it. No DOM: the page draws what this says.
 import { Controls, type Input } from "./input";
-import { LEVEL } from "./level";
-import { type Event, newWorld, parseLevel, step } from "./sim";
+import { LEVELS } from "./level";
+import { type Event, newWorld, parseLevel, step, type World } from "./sim";
 import { LONGEST_FRAME, STEP, WIN_PAUSE } from "./tuning";
 
 export type Screen = "title" | "play" | "pause" | "win";
-export type Choice = "start" | "resume" | "again" | "title";
+export type Choice = "start" | "resume" | "next" | "again" | "title";
 
-export const CHOICES: Record<Screen, Choice[]> = {
+const CHOICES: Record<Screen, Choice[]> = {
   title: ["start"],
   play: [],
   pause: ["resume", "again", "title"],
-  win: ["again", "title"],
+  win: ["next", "again", "title"],
 };
+
+const load = (level: number) => newWorld(parseLevel(LEVELS[level].text));
 
 export class Game {
   controls = new Controls();
-  world = newWorld(parseLevel(LEVEL));
+  /** Which of LEVELS is being played. */
+  level: number;
+  /** The level the title screen starts: the one after the last one won, or the first again after them all. */
+  reached: number;
+  world: World;
   screen: Screen = "title";
   /** Which of the screen's choices is marked. */
   choice = 0;
@@ -26,9 +32,19 @@ export class Game {
 
   #hear: (events: Event[]) => void;
 
-  /** `hear` gets what happened in each step. */
-  constructor(hear: (events: Event[]) => void = () => {}) {
+  /** `hear` gets what happened in each step. `reached` is where an earlier visit got to. */
+  constructor(hear: (events: Event[]) => void = () => {}, reached = 0) {
     this.#hear = hear;
+    this.level = this.reached = reached;
+    this.world = load(reached);
+  }
+
+  get last() {
+    return this.level === LEVELS.length - 1;
+  }
+  get choices() {
+    const choices = CHOICES[this.screen];
+    return this.last ? choices.filter((choice) => choice !== "next") : choices;
   }
 
   /** Lets go of everything, so a press never carries over from one screen to the next. */
@@ -39,8 +55,11 @@ export class Game {
   }
 
   pick(choice: Choice) {
-    if (!CHOICES[this.screen].includes(choice)) return;
-    if (choice !== "resume") this.world = newWorld(this.world.level);
+    if (!this.choices.includes(choice)) return;
+    const level =
+      choice === "next" ? this.level + 1 : choice === "title" ? this.reached : this.level;
+    if (level !== this.level) this.world = load((this.level = level));
+    else if (choice !== "resume") this.world = newWorld(this.world.level);
     this.#show(choice === "title" ? "title" : "play");
   }
   pause() {
@@ -51,7 +70,7 @@ export class Game {
   menu() {
     const was = this.#was;
     const now = (this.#was = this.controls.held);
-    const choices = CHOICES[this.screen];
+    const { choices } = this;
     if (!choices.length) return;
     if (now.y && now.y !== was.y)
       this.choice = (this.choice + now.y + choices.length) % choices.length;
@@ -71,7 +90,10 @@ export class Game {
       step(this.world, this.controls.read());
       this.#hear(this.world.events);
     }
-    if ((this.world.won ?? 0) > WIN_PAUSE) this.#show("win");
+    if ((this.world.won ?? 0) > WIN_PAUSE) {
+      this.reached = (this.level + 1) % LEVELS.length;
+      this.#show("win");
+    }
   }
   /** How far the moment to draw is between the last two steps, from 0 to 1. */
   get part() {

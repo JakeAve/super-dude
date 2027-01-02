@@ -1,12 +1,16 @@
 <script lang="ts">
-  let { touch, start }: { touch: boolean; start: () => void } = $props();
+  let { touch, level, start }: { touch: boolean; level: number; start: () => void } = $props();
 </script>
 
 <!-- The game's name is drawn with the scene, so it has the same pixels. -->
 <div class={["title", { touch }]}>
   <button type="button" onclick={start} {@attach (el) => el.focus()}>
     <span lang="es">¡Vamos!</span>
-    {touch ? "Tap to start" : "Press Space"}
+    {#if level}
+      {touch ? "Tap" : "Press Space"} for level {level + 1}
+    {:else}
+      {touch ? "Tap to start" : "Press Space"}
+    {/if}
   </button>
   <p>
     {#if touch}

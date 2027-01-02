@@ -4,9 +4,11 @@
   import { SOL } from "./art/tiles";
   import { type Choice, Game, type Screen } from "./game";
   import { buttonsAt, type Input, type Point } from "./input";
+  import { LEVELS } from "./level";
   import Menu from "./Menu.svelte";
   import { pauseMusic, resumeMusic } from "./music";
   import PauseButton from "./PauseButton.svelte";
+  import { remembered, remember } from "./progress";
   import Rotate from "./Rotate.svelte";
   import SoundButton from "./SoundButton.svelte";
   import { hear } from "./sounds";
@@ -17,12 +19,14 @@
 
   type Press = PointerEvent & { currentTarget: HTMLElement };
 
-  const game = new Game(hear);
+  const game = new Game(hear, remembered());
   const { controls } = game;
   const upright = new MediaQuery("(pointer: coarse) and (orientation: portrait)");
   const calm = new MediaQuery("(prefers-reduced-motion: reduce)");
   let screen = $state<Screen>("title");
+  let choices = $state.raw<Choice[]>([]);
   let choice = $state(0);
+  let level = $state(game.level);
   let touch = $state(matchMedia("(pointer: coarse)").matches);
   let held = $state.raw<Input>(controls.held);
   /** Copies what the page needs to know from the game. */
@@ -33,6 +37,9 @@
     if (screen === game.screen) return;
     if (screen === "title") fillScreen();
     screen = game.screen;
+    choices = game.choices;
+    level = game.level;
+    remember(game.reached);
     if (screen === "pause") pauseMusic();
     else resumeMusic();
   }
@@ -190,7 +197,7 @@
       game.tick(seconds);
       if (game.screen === "play" || (game.screen !== "pause" && !calm.current)) time += seconds;
       show();
-      draw(ctx, game.world, view, game.part, time);
+      draw(ctx, LEVELS[game.level], game.world, view, game.part, time);
       if (game.screen === "title") drawTitle(ctx, view);
     });
     return () => cancelAnimationFrame(request);
@@ -233,11 +240,25 @@
 {#if upright.current}
   <Rotate />
 {:else if screen === "title"}
-  <Title {touch} start={() => pick("start")} />
+  <Title {touch} {level} start={() => pick("start")} />
 {:else if screen === "pause"}
-  <Menu heading="Paused" {screen} {choice} {pick} mark={(i) => (choice = game.choice = i)} />
+  <Menu
+    heading="Paused"
+    {screen}
+    {choices}
+    {choice}
+    {pick}
+    mark={(i) => (choice = game.choice = i)}
+  />
 {:else if screen === "win"}
-  <Win world={game.world} {choice} {pick} mark={(i) => (choice = game.choice = i)} />
+  <Win
+    world={game.world}
+    last={game.last}
+    {choices}
+    {choice}
+    {pick}
+    mark={(i) => (choice = game.choice = i)}
+  />
 {:else}
   <PauseButton {pause} />
 {/if}
