@@ -6,6 +6,16 @@ body {
   color: var(--color-text);
   font-family: var(--font-sans);
   line-height: var(--leading-normal);
+  /* Mashing the buttons must not zoom, scroll, select, or open a menu. */
+  overscroll-behavior: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+html {
+  overscroll-behavior: none;
 }
 h1 {
   margin: 0;
@@ -16,4 +26,35 @@ h1 {
   block-size: 1px;
   overflow: hidden;
   clip-path: inset(50%);
+}
+button {
+  touch-action: none;
+}
+:focus-visible {
+  outline: var(--ring) solid var(--color-focus);
+  outline-offset: var(--ring);
+}
+
+/* The sound and pause buttons, over every screen. */
+.corner {
+  position: fixed;
+  inset-block-start: max(var(--space-1), env(safe-area-inset-top));
+  inset-inline-end: max(var(--space-3), env(safe-area-inset-right));
+  z-index: var(--z-corner);
+  display: grid;
+  place-items: center;
+  inline-size: var(--tap);
+  block-size: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  cursor: pointer;
+}
+.corner svg {
+  inline-size: var(--corner-icon);
+  block-size: var(--corner-icon);
+  fill: currentColor;
+  filter: drop-shadow(var(--drop) var(--drop) 0 var(--color-shadow));
+  pointer-events: none;
 }

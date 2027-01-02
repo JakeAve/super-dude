@@ -364,15 +364,23 @@ describe("the ends of a try", () => {
     expect(world.hero.x).toBe(world.level.start.x);
   });
 
-  it("stop the hero at the goal, then start over", () => {
-    const world = standing("SoG.....\n########");
-    expect(happens(world, WIN_PAUSE, { x: 1, b: true })).toEqual(["coin", "win"]);
+  it("stop the hero and the clock at the goal, and wait there", () => {
+    const world = standing("SoG?....\n########");
+    expect(happens(world, WIN_PAUSE * 3, { x: 1, b: true })).toEqual(["coin", "win"]);
     expect(world.hero.vx).toBe(0);
-    expect(world.won).not.toBeNull();
-    go(world, 0.5);
-    expect(world.won).toBeNull();
-    expect(world.coins).toBe(0);
-    expect(world.hero.x).toBe(world.level.start.x);
+    expect(world.won).toBeGreaterThan(WIN_PAUSE);
+    expect([world.coins, world.level.coins]).toEqual([1, 2]);
+    expect(world.time).toBeGreaterThan(0.1);
+    expect(world.time).toBeLessThan(1);
+  });
+
+  it("start the clock again after a fall", () => {
+    const world = standing();
+    go(world, 1);
+    expect(world.time).toBeCloseTo(1.1);
+    world.hero.y = world.level.height + 1;
+    go(world, STEP);
+    expect(world.time).toBe(0);
   });
 });
 

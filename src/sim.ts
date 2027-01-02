@@ -17,6 +17,8 @@ export type Level = {
   start: { x: number; y: number };
   /** Where each potato starts. They are `.` in `rows`. */
   enemies: { x: number; y: number }[];
+  /** How many coins there are, counting those in blocks. */
+  coins: number;
 };
 export type Hero = {
   /** Top left corner. */
@@ -56,6 +58,8 @@ export type World = {
   /** The level's letters as they are now: taken coins are `.` and spent blocks are `x`. */
   tiles: string[][];
   coins: number;
+  /** Seconds this try has taken, up to the goal. */
+  time: number;
   enemies: Enemy[];
   /** Coins on their way out of a block, only for show. `age` is in seconds. */
   pops: { col: number; row: number; age: number }[];
@@ -81,6 +85,7 @@ export function parseLevel(text: string): Level {
       x: rows[row].indexOf("S") * TILE + (TILE - HERO_W) / 2,
       y: (row + 1) * TILE - HERO_H,
     },
+    coins: text.match(/[o?]/g)?.length ?? 0,
     enemies: rows.flatMap((line, row) =>
       [...line.matchAll(/p/g)].map(({ index }) => ({
         x: index * TILE + (TILE - ENEMY_W) / 2,
@@ -103,7 +108,7 @@ const heroAt = ({ x, y }: { x: number; y: number }): Hero => ({
   vx: 0,
   vy: 0,
   facing: 1,
-  grounded: false,
+  grounded: true,
   coyote: 0,
   buffer: 0,
   held: false,
@@ -114,6 +119,7 @@ export const newWorld = (level: Level): World => ({
   hero: heroAt(level.start),
   tiles: level.rows.map((row) => row.split("")),
   coins: 0,
+  time: 0,
   enemies: level.enemies.map(({ x, y }) => ({
     x,
     y,
@@ -307,10 +313,8 @@ export function step(world: World, input: Input) {
     if (world.hurt > tune.HURT_PAUSE) restart(world, input.a);
     return;
   }
-  if (world.won !== null) {
-    world.won += STEP;
-    if (world.won > tune.WIN_PAUSE) return restart(world, input.a);
-  }
+  if (world.won === null) world.time += STEP;
+  else world.won += STEP;
   const given = world.won === null ? input : NOTHING;
   for (const pop of world.pops) pop.age += STEP;
   world.pops = world.pops.filter((pop) => pop.age < tune.POP);
