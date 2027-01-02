@@ -4,10 +4,10 @@ import { blit, canvasOf, flip, INK, tint, type Sprite } from "./art/pixels";
 import { POTATO, POTATO_LEFT, POTATO_TOP } from "./art/potato";
 import { POLE, SCENERY } from "./art/scenery";
 import { TITLE } from "./art/title";
-import { GATE, GROUND, SHADE, TILES } from "./art/tiles";
+import { CHECKPOINT, GATE, GROUND, SHADE, TILES } from "./art/tiles";
 import type { Stage } from "./level";
 import { cameraX, type World } from "./sim";
-import { POP, POP_RISE, TILE, VIEW_H, VIEW_W } from "./tuning";
+import { HERO_H, HERO_W, POP, POP_RISE, TILE, VIEW_H, VIEW_W } from "./tuning";
 
 /** How far the hero and a potato go in each frame of their walk. */
 const STRIDE = 8;
@@ -59,7 +59,7 @@ export function draw(
   part: number,
   time: number,
 ) {
-  const { level, hero, tiles, pops, enemies } = world;
+  const { level, hero, tiles, pops, enemies, passed } = world;
   const x = Math.round(hero.wasX + (hero.x - hero.wasX) * part);
   const y = Math.round(hero.wasY + (hero.y - hero.wasY) * part);
   const camera = Math.round(cameraX(x, level.width, w, left, right));
@@ -117,6 +117,11 @@ export function draw(
       if (frames) blit(ctx, frame(frames, time * SPIN + col), left, top);
     }
 
+  level.checkpoints.forEach(({ x, y }, i) => {
+    const s = CHECKPOINT[i < passed ? 1 : 0];
+    const left = Math.round(x + (HERO_W - s.w) / 2);
+    blit(ctx, s, left - camera, y + HERO_H - s.h + down);
+  });
   for (const { col, row, age } of pops) {
     const rise = Math.round((age / POP) * POP_RISE);
     blit(ctx, frame(TILES.o, time * SPIN * 2), col * TILE - camera, (row - 1) * TILE + down - rise);

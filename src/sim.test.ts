@@ -384,6 +384,96 @@ describe("the ends of a try", () => {
   });
 });
 
+describe("checkpoints", () => {
+  /** Two coins and a block before the first checkpoint, then a coin, a second checkpoint and a hole. */
+  const text = [
+    "....................",
+    "....?...............",
+    "....................",
+    "....................",
+    ".S.oo..C..o..C......",
+    "################..##",
+  ].join("\n");
+  const spot = (world: World, i: number) => world.level.checkpoints[i].x;
+  const walkTo = (world: World, x: number) => {
+    const all: Event[] = [];
+    while (world.hero.x < x) all.push(...happens(world, STEP, { x: 1 }));
+    return all;
+  };
+  const fall = (world: World) => {
+    world.hero.y = world.level.height + 1;
+    expect(happens(world, STEP)).toEqual(["die"]);
+  };
+
+  it("are where the hero goes back to after a fall, each time, with the clock still running", () => {
+    const world = standing(text);
+    world.hero.x = 4 * TILE;
+    expect(happens(world, 0.6, { a: true })).toEqual(["jump", "coin", "bump", "coin"]);
+    expect(walkTo(world, spot(world, 0))).toEqual(["checkpoint"]);
+    const { coins } = world;
+    const tiles = structuredClone(world.tiles);
+    for (let tries = 0; tries < 3; tries++) {
+      expect(walkTo(world, 11 * TILE)).toEqual(["coin"]);
+      expect(world.coins).toBe(coins + 1);
+      const { time } = world;
+      fall(world);
+      expect(world.hero.x).toBe(spot(world, 0));
+      expect([world.coins, world.tiles]).toEqual([coins, tiles]);
+      expect(world.time).toBeGreaterThan(time);
+      go(world, 0.1);
+      expect(world.hero.grounded).toBe(true);
+    }
+  });
+
+  it("are where he goes back to after a potato, with the potatoes as they were", () => {
+    const world = standing(["..........", "S.p.C...p.", "##########"].join("\n"));
+    world.enemies.shift();
+    world.hero.x = spot(world, 0);
+    go(world, STEP);
+    const enemies = structuredClone(world.enemies);
+    for (let tries = 0; tries < 2; tries++) {
+      while (world.hurt === null) go(world, STEP, { x: 1 });
+      while (world.hurt !== null) go(world, STEP);
+      expect(world.hero.x).toBe(spot(world, 0));
+      expect(world.enemies).toEqual(enemies);
+    }
+  });
+
+  it("count when jumped over", () => {
+    const world = standing(text);
+    world.hero.x = 5 * TILE;
+    const all = happens(world, 0.1, { a: true });
+    while (!all.includes("checkpoint"))
+      all.push(...happens(world, STEP, { x: 1, a: true, b: true }));
+    expect(world.hero.grounded).toBe(false);
+    expect(all).toEqual(["jump", "checkpoint"]);
+    fall(world);
+    expect([world.hero.x, world.hero.y]).toEqual([spot(world, 0), 5 * TILE - HERO_H]);
+  });
+
+  it("are never undone by going back", () => {
+    const world = standing(text);
+    walkTo(world, spot(world, 1));
+    expect(world.passed).toBe(2);
+    expect(happens(world, 1.5, { x: -1 })).not.toContain("checkpoint");
+    expect(world.hero.x).toBeLessThan(spot(world, 0));
+    expect(walkTo(world, spot(world, 1))).not.toContain("checkpoint");
+    go(world, 0.5, { x: -1 });
+    fall(world);
+    expect(world.hero.x).toBe(spot(world, 1));
+  });
+
+  it("never let a coin count twice", () => {
+    const world = standing(text);
+    for (const to of [5, 9, 11, 12, 14, 15]) {
+      walkTo(world, to * TILE);
+      fall(world);
+      const left = world.tiles.flat().filter((tile) => "o?".includes(tile)).length;
+      expect(world.coins + left).toBe(world.level.coins);
+    }
+  });
+});
+
 /** Where the bot below has to run in each level, by column, for the holes too wide to walk over. */
 const RUNS: [from: number, to: number][][] = [
   [
@@ -393,13 +483,39 @@ const RUNS: [from: number, to: number][][] = [
   [[76, 88]],
 ];
 
-describe.each(LEVELS.map(({ text }, i) => ({ text, runs: RUNS[i] ?? [] })))(
+describe.each(LEVELS.map(({ text, starts }, i) => ({ text, starts, runs: RUNS[i] ?? [] })))(
   "level %$",
-  ({ text, runs }) => {
+  ({ text, starts, runs }) => {
     it("has rows of one length, and only letters the game knows", () => {
       const { rows } = parseLevel(text);
       expect(new Set(rows.map((row) => row.length)).size).toBe(1);
       expect(rows.join("")).toMatch(/^[.S#tr?=\-oGI]+$/);
+    });
+
+    /** Passed each checkpoint in turn, and fell, so the hero is back at it. */
+    const respawns = parseLevel(text).checkpoints.map(({ x }, i) => {
+      const world = newWorld(parseLevel(text));
+      world.hero.x = x;
+      step(world, { x: 0, y: 0, a: false, b: false });
+      world.hero.y = world.level.height + 1;
+      step(world, { x: 0, y: 0, a: false, b: false });
+      return { i, x, world };
+    });
+    it("has a checkpoint for each stretch after the first, on level ground", () => {
+      const { rows, checkpoints } = parseLevel(text);
+      expect(checkpoints).toHaveLength(starts.filter((col) => col > 0).length);
+      for (const { x, y } of checkpoints) {
+        const [col, row] = [Math.floor(x / TILE), (y + HERO_H) / TILE];
+        for (const at of [col - 1, col, col + 1]) {
+          expect("#tr").toContain(rows[row][at]);
+          expect(rows[row - 1][at] + rows[row - 2][at]).toMatch(/^[.o]+$/);
+        }
+      }
+    });
+    it.each(respawns)("is safe to stand still in at checkpoint $i", ({ x, world: from }) => {
+      const world = structuredClone(from);
+      expect(happens(world, 60)).toEqual([]);
+      expect(world.hero.x).toBe(x);
     });
 
     it("stands every potato on solid ground", () => {
@@ -413,8 +529,7 @@ describe.each(LEVELS.map(({ text }, i) => ({ text, runs: RUNS[i] ?? [] })))(
      * Holds right, and presses A this many pixels before a hole or a wall, and when a potato is near.
      * Runs in these columns. Returns the seconds taken, or where it died.
      */
-    function play(ahead: number, runs: [from: number, to: number][]) {
-      const world = standing(text);
+    function play(ahead: number, runs: [from: number, to: number][], world = standing(text)) {
       const filled = (col: number, row: number) =>
         !".oSGI".includes(world.tiles[row]?.[col] ?? ".");
       for (let seconds = 0; seconds < 120; seconds += STEP) {
@@ -443,6 +558,9 @@ describe.each(LEVELS.map(({ text }, i) => ({ text, runs: RUNS[i] ?? [] })))(
     );
     it.each([1, 12, 24])("can be run all the way, pressing A %i pixels early", (n) => {
       expect(play(n, [[0, Infinity]])).toEqual(finished);
+    });
+    it.each(respawns)("can be finished from checkpoint $i", ({ world }) => {
+      for (const n of [1, 6, 12]) expect(play(n, runs, structuredClone(world))).toEqual(finished);
     });
   },
 );

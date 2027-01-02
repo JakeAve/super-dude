@@ -2,7 +2,8 @@
 
 A small platformer set in Peru, made for a phone held sideways. Run and jump through a village,
 farming terraces, a rope-bridge gorge and old stone walls to the sun gate. Collect soles on the
-way, and stomp the grumpy potatoes.
+way, and stomp the grumpy potatoes. A fall or a potato sends you back to the last apacheta you
+passed, a pile of stones whose flag goes up.
 
 **Play it at [jakeave.github.io/super-dude](https://jakeave.github.io/super-dude/).**
 

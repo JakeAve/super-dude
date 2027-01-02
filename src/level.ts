@@ -3,6 +3,8 @@
 // The backdrop follows them, so they keep that order. The village may be "", for none.
 // Holes are at most three wide where walking should do, and five where it takes a run.
 // Every hole either goes to the bottom or has sides of two, so nobody gets stuck.
+// Each stretch after the first has a checkpoint, as near its start as potatoes and holes allow.
+// A potato walks all over the first ground of the ruins, so there it is on the next.
 import type { Place } from "./art/scenery";
 
 export type Stage = {
@@ -48,7 +50,7 @@ const TERRACES = `
 ................................................................oo....
 .....................o.o.o.....................oo..............o..o...
 ................p.tttttttttt...tttttttt......................p........
-..o.o...tttttttttttttttttttt...tttttttt..o.o.p...ttttttttttttt......tt
+..o.oC..tttttttttttttttttttt...tttttttt..o.o.p...ttttttttttttt......tt
 tttttttttttttttttttttttttttt...tttttttttttttttt..ttttttttttttt......tt
 tttttttttttttttttttttttttttt...tttttttttttttttt..ttttttttttttttttttttt
 tttttttttttttttttttttttttttt...tttttttttttttttt..ttttttttttttttttttttt
@@ -63,7 +65,7 @@ const GORGE = `
 ....................?.......................................
 ..................................ooo............ooo........
 ................oo..............................o...o.......
-..........o.o...............................................
+...C......o.o...............................................
 ########--------..------####------...------#####.....#######
 ########................####...............#####.....#######
 ########................####...............#####.....#######
@@ -79,7 +81,7 @@ const RUINS = `
 ...................?.?..................oo....................................IGGI..
 ..............ooo........ooo.....o........................ooo.................IGGI..
 .........................................................o...o.........o.o.o..IGGI..
-...o.o.op..........................rrrr........o.o.op................rrrrrrrrrrrrrrr
+...o.o.op...........C..............rrrr........o.o.op................rrrrrrrrrrrrrrr
 rrrrrrrrrrrrrr...rrrrrrrr...rrrrr..rrrr...rrrrrrrrrrrrrrr.....rrrrrrrrrrrrrrrrrrrrrr
 rrrrrrrrrrrrrr...rrrrrrrr...rrrrr..rrrr...rrrrrrrrrrrrrrr.....rrrrrrrrrrrrrrrrrrrrrr
 rrrrrrrrrrrrrr...rrrrrrrr...rrrrr..rrrr...rrrrrrrrrrrrrrr.....rrrrrrrrrrrrrrrrrrrrrr
@@ -111,7 +113,7 @@ const HIGH_GORGE = `
 .............................................
 ..................ooo.............ooo........
 ...........oo....................o...o.......
-......o.o............####.....o..............
+.C....o.o............####.....o..............
 #####------..------..####...-----.....#######
 #####................####.............#######
 #####................####.............#######
@@ -126,7 +128,7 @@ const HIGH_RUINS = `
 ..........................................IIII..
 ...?..........ooo...........?.............IGGI..
 ..................o..ooo..................IGGI..
-.................rrrr.............o.o.....IGGI..
+.........C.......rrrr.............o.o.....IGGI..
 .....p..rrrrrrr..rrrr..........p.rrrrrrrrrrrrrrr
 rrrrrrrrrrrrrrr..rrrr...rrrrrrrrrrrrrrrrrrrrrrrr
 rrrrrrrrrrrrrrr..rrrr...rrrrrrrrrrrrrrrrrrrrrrrr
