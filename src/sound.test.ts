@@ -5,17 +5,25 @@ import { BEAT, CHORDS, ORDER, PARTS, STEPS } from "./tune";
 import { HURT_PAUSE, WIN_PAUSE } from "./tuning";
 
 describe("the effects", () => {
-  it.each(["jump", "coin", "bump", "stomp", "checkpoint", "hurt", "die", "win"] as const)(
-    "has a %s",
-    (name) => {
-      const parts = SOUNDS[name];
-      expect(parts.length).toBeGreaterThan(0);
-      for (const [, from, to, , length, volume] of parts)
-        expect(Math.min(from, to, length, volume)).toBeGreaterThan(0);
-      const ends = Math.max(...parts.map(([, , , at, length]) => at + length));
-      expect(ends).toBeLessThan(name === "win" ? WIN_PAUSE : HURT_PAUSE);
-    },
-  );
+  it.each([
+    "jump",
+    "coin",
+    "bump",
+    "stomp",
+    "checkpoint",
+    "spring",
+    "bark",
+    "hurt",
+    "die",
+    "win",
+  ] as const)("has a %s", (name) => {
+    const parts = SOUNDS[name];
+    expect(parts.length).toBeGreaterThan(0);
+    for (const [, from, to, , length, volume] of parts)
+      expect(Math.min(from, to, length, volume)).toBeGreaterThan(0);
+    const ends = Math.max(...parts.map(([, , , at, length]) => at + length));
+    expect(ends).toBeLessThan(name === "win" ? WIN_PAUSE : HURT_PAUSE);
+  });
   it("keeps the jump the quietest", () => {
     const loudest = (name: keyof typeof SOUNDS) => Math.max(...SOUNDS[name].map((part) => part[5]));
     for (const name of Object.keys(SOUNDS) as (keyof typeof SOUNDS)[])

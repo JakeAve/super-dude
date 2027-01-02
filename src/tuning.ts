@@ -56,6 +56,23 @@ export const SQUASH = 0.4;
 /** How long everything stands still after the hero is hurt, before he is put back. */
 export const HURT_PAUSE = 0.7;
 
+// ---- The animals ----
+
+/** A llama's width, and how far its back is off the ground. */
+export const LLAMA_W = 24;
+export const LLAMA_BACK = 12;
+/** Off a llama. Holding A goes about seven tiles, and letting go only two. */
+export const SPRING = 470;
+export const CONDOR_W = 48;
+export const CONDOR_FLY = 70;
+/** How far along its back a rider can walk in flight, short of the head. */
+export const CONDOR_NECK = 36;
+/** How far behind the hero the schnauzer trots, and how quickly it catches up. */
+export const DOG_BEHIND = 18;
+export const DOG_KEEN = 8;
+/** How long it is seen running home. */
+export const DOG_GOES = 1.5;
+
 // ---- The level ----
 
 /** How long a coin takes to rise out of a block, and how far it goes. */
