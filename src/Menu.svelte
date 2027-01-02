@@ -6,6 +6,7 @@
   import type { Snippet } from "svelte";
   import { ACROSS, type Choice, type Command, type Screen } from "./game";
   import { LEVELS } from "./level";
+  import ShareButtons from "./ShareButtons.svelte";
 
   type Props = {
     heading: string;
@@ -60,6 +61,9 @@
           {typeof id === "number" ? id + 1 : names[id]}
         </button>
       {/each}
+      {#if screen === "pause"}
+        <ShareButtons />
+      {/if}
     </div>
   </div>
 </div>
@@ -100,8 +104,13 @@
   .pause {
     grid-template-columns: 1fr 1fr;
   }
-  .pause > :not(.controls, .levels) {
+  .pause > :not(.controls, .levels, .again, .title) {
     grid-column: 1 / -1;
+  }
+  /* Two to a row leaves no room to spare, and a second line would push the menu off the phone. */
+  .pause > :global(button) {
+    padding-inline: 0;
+    white-space: nowrap;
   }
   /* With `.choices`, as the pause menu has a button of class `levels`. */
   .choices.levels {
@@ -111,7 +120,11 @@
   .choices.levels > .back {
     grid-column: 1 / -1;
   }
-  button:disabled {
+  /* Copy link alone, where there is no share sheet, takes the whole row. */
+  .pause > :global(button:nth-of-type(6):last-of-type) {
+    grid-column: 1 / -1;
+  }
+  .choices button:disabled {
     opacity: var(--see-locked);
     cursor: default;
   }
@@ -120,7 +133,8 @@
     font-size: var(--text-xl);
     line-height: var(--leading-none);
   }
-  button {
+  /* The link buttons are drawn by their own component. */
+  .choices :global(button) {
     min-block-size: var(--tap-row);
     border: 0;
     border-radius: var(--radius);
@@ -130,7 +144,7 @@
     font-weight: var(--weight-bold);
     cursor: pointer;
   }
-  .marked {
+  .choices .marked {
     background: var(--color-accent);
     color: var(--color-text);
   }
