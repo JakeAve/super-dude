@@ -67,29 +67,6 @@
     background: var(--color-shadow);
     font-weight: var(--weight-bold);
   }
-  .round,
-  kbd {
-    display: grid;
-    place-items: center;
-    min-inline-size: var(--key);
-    block-size: var(--key);
-    border-radius: var(--radius);
-    background: var(--color-surface);
-    color: var(--color-text-on-surface);
-    font: inherit;
-    line-height: var(--leading-none);
-  }
-  kbd {
-    box-sizing: border-box;
-    padding-inline: var(--space-2);
-  }
-  .round {
-    border-radius: var(--circle);
-  }
-  .a {
-    background: var(--color-accent);
-    color: var(--color-text);
-  }
   :is(.round, kbd):not(:first-child) {
     margin-inline-start: var(--space-2);
   }

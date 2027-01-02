@@ -23,6 +23,8 @@
   const names = $derived<Record<Choice, string>>({
     start: "Start",
     resume: "Resume",
+    controls: "Controls",
+    back: "Back",
     next: "Next level",
     again: screen === "win" ? "Play again" : "Start over",
     title: "Title screen",
