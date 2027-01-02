@@ -104,8 +104,7 @@ export function toggleSound() {
 /** The context, or null while nothing can be heard. */
 export const running = () => (on && context?.state === "running" ? context : null);
 
-/** Where every sound goes. It turns many at once down, so they don't crackle.
- * The browser makes up for that by playing everything about 3 dB louder. */
+/** Where every sound goes. It turns many at once down, so they don't crackle. */
 export function output(context: BaseAudioContext) {
   let limiter = limiters.get(context);
   if (!limiter) {
@@ -115,7 +114,8 @@ export function output(context: BaseAudioContext) {
       ratio: 20,
       attack: 0.001,
     });
-    limiter.connect(context.destination);
+    // A browser's compressor makes everything louder, so this puts back what the quiet parts gained.
+    limiter.connect(new GainNode(context, { gain: 0.68 })).connect(context.destination);
     limiters.set(context, limiter);
   }
   return limiter;

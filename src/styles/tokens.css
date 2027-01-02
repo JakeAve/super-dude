@@ -52,6 +52,8 @@
   --panel: 15rem;
   --tap-row: 2.75rem;
   --key: 1.75rem;
+  /* The start button sits here. The hero always fits in the lowest 39% of the screen. */
+  --above-hero: 40dvh;
   --icon-small: 1rem;
   /* The phone is 72 pixels wide, so this keeps it sharp. */
   --picture: 13.5rem;

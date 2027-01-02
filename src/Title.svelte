@@ -30,9 +30,8 @@
     padding-block-end: max(var(--space-3), env(safe-area-inset-bottom));
   }
   button {
-    /* Between the name and the hero, who always fits in the lowest 39% of the screen. */
     position: absolute;
-    inset-block-end: 40dvh;
+    inset-block-end: var(--above-hero);
     padding: var(--space-1) var(--space-4);
     border: 0;
     border-radius: var(--radius);
