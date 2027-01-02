@@ -602,6 +602,9 @@ rrrrrrrrrrrrrr...rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.....rrrrrrrr
 rrrrrrrrrrrrrr...rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.....rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr
 `;
 
+/** What the screen calls one of LEVELS. */
+export const levelName = (level: number) => `Level ${level + 1} of ${LEVELS.length}`;
+
 export const LEVELS: Stage[] = [
   stage(
     [VILLAGE, TERRACES, GORGE, RUINS],

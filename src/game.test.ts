@@ -5,9 +5,9 @@ import type { Event } from "./sim";
 import { TILE, WIN_PAUSE } from "./tuning";
 
 /** What happened, and a game on its title screen. */
-function open(reached = 0) {
+function open(reached = 0, unlocked = reached) {
   const heard: Event[] = [];
-  return { heard, game: new Game((events) => heard.push(...events), reached) };
+  return { heard, game: new Game((events) => heard.push(...events), reached, unlocked) };
 }
 function playing(reached = 0) {
   const all = open(reached);
@@ -59,6 +59,13 @@ describe("the title", () => {
     }
   });
 
+  it("is started even after a press to the side", () => {
+    const { game } = open();
+    tap(game, "ArrowRight");
+    tap(game, "Enter");
+    expect(game.screen).toBe("play");
+  });
+
   it("does not jump for a finger on A either", () => {
     const { game, heard } = open();
     game.controls.fingerDown(1, ["a"]);
@@ -67,6 +74,55 @@ describe("the title", () => {
     game.controls.fingerMove(1, ["a"]);
     wait(game, 0.5);
     expect(heard).toEqual([]);
+  });
+});
+
+describe("the level pick", () => {
+  it("offers only what is unlocked, and B goes back to where it was opened", () => {
+    const { game } = open(1, 6);
+    game.pick("levels");
+    expect(game.choices).toEqual([0, 1, 2, 3, 4, 5, 6, "back"]);
+    expect([game.choice, game.paused]).toEqual([1, false]);
+    game.pick(7);
+    expect(game.screen).toBe("levels");
+    tap(game, "x");
+    expect([game.screen, game.choices[game.choice]]).toEqual(["title", "levels"]);
+
+    game.pick("start");
+    wait(game, 0.5);
+    const { time } = game.world;
+    game.pause();
+    game.pick("levels");
+    expect(game.paused).toBe(true);
+    game.back();
+    expect([game.screen, game.choices[game.choice]]).toEqual(["pause", "levels"]);
+    expect(game.world.time).toBe(time);
+  });
+
+  it("is walked in rows, and a picked level starts fresh", () => {
+    const { game } = open(0, 6);
+    game.pick("levels");
+    const after = (key: string) => (tap(game, key), game.choices[game.choice]);
+    expect(
+      ["ArrowDown", "ArrowDown", "ArrowUp", "ArrowUp", "ArrowLeft", "ArrowLeft"].map(after),
+    ).toEqual([5, "back", 6, 1, 0, "back"]);
+    after("ArrowLeft");
+    tap(game, "Enter");
+    expect([game.screen, game.level, game.world.time]).toEqual(["play", 6, 0]);
+  });
+
+  it("stays unlocked when an earlier level is won again", () => {
+    const { game } = open(0, 6);
+    game.pick("levels");
+    game.pick(2);
+    win(game);
+    expect([game.reached, game.unlocked]).toEqual([3, 6]);
+  });
+
+  it("keeps the last level open after it is won", () => {
+    const { game } = playing(LAST);
+    win(game);
+    expect([game.reached, game.unlocked]).toEqual([0, LAST]);
   });
 });
 
@@ -98,14 +154,14 @@ describe("a pause", () => {
     expect(game.choice).toBe(1);
     tap(game, "ArrowUp");
     tap(game, "ArrowUp");
-    expect(game.choice).toBe(3);
+    expect(game.choice).toBe(4);
     tap(game, "x");
     expect(game.screen).toBe("play");
     expect(game.world.time).toBeGreaterThan(0.4);
 
     game.pause();
-    tap(game, "ArrowDown");
-    tap(game, "ArrowDown");
+    tap(game, "ArrowUp");
+    tap(game, "ArrowUp");
     tap(game, "Enter");
     expect(game.screen).toBe("play");
     expect(game.world.time).toBe(0);

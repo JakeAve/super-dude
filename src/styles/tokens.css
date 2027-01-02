@@ -52,6 +52,7 @@
   /* As wide as fits between the pad and the buttons on the smallest phone. */
   --panel: 15rem;
   --tap-row: 2.75rem;
+  --see-locked: 0.4;
   --key: 1.75rem;
   /* The start button sits here. The hero always fits in the lowest 39% of the screen. */
   --above-hero: 40dvh;

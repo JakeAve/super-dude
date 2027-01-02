@@ -4,7 +4,8 @@
    * Not a modal dialog: that would cover the sound button and the controls.
    */
   import type { Snippet } from "svelte";
-  import { type Choice, type Screen } from "./game";
+  import { ACROSS, type Choice, type Command, type Screen } from "./game";
+  import { LEVELS } from "./level";
 
   type Props = {
     heading: string;
@@ -20,10 +21,11 @@
   let { heading, lang, screen, choices, choice, pick, mark, children }: Props = $props();
 
   const buttons: HTMLElement[] = $state([]);
-  const names = $derived<Record<Choice, string>>({
+  const names = $derived<Record<Command, string>>({
     start: "Start",
     resume: "Resume",
     controls: "Controls",
+    levels: "Levels",
     back: "Back",
     next: "Next level",
     again: screen === "win" ? "Play again" : "Start over",
@@ -37,17 +39,28 @@
   <div class="panel" role="dialog" aria-labelledby="heading">
     <h2 id="heading" {lang}>{heading}</h2>
     {@render children?.()}
-    {#each choices as id, i (id)}
-      <button
-        type="button"
-        class={{ marked: i === choice }}
-        bind:this={buttons[i]}
-        onfocus={() => mark(i)}
-        onclick={() => pick(id)}
-      >
-        {names[id]}
-      </button>
-    {/each}
+    <div class={["choices", screen]} style:--across={ACROSS}>
+      {#each choices as id, i (id)}
+        {#if screen === "levels" && id === "back"}
+          <!-- The levels still to be reached, before Back. -->
+          {#each { length: LEVELS.length - i }, n}
+            <button type="button" class="level" disabled aria-label="Level {i + n + 1}, locked">
+              {i + n + 1}
+            </button>
+          {/each}
+        {/if}
+        <button
+          type="button"
+          class={[typeof id === "number" ? "level" : id, { marked: i === choice }]}
+          aria-label={typeof id === "number" ? `Level ${id + 1}` : undefined}
+          bind:this={buttons[i]}
+          onfocus={() => mark(i)}
+          onclick={() => pick(id)}
+        >
+          {typeof id === "number" ? id + 1 : names[id]}
+        </button>
+      {/each}
+    </div>
   </div>
 </div>
 
@@ -75,6 +88,32 @@
     color: var(--color-text-on-surface);
     text-align: center;
     pointer-events: auto;
+  }
+  .panel > :global(p) {
+    margin: 0;
+  }
+  .choices {
+    display: grid;
+    gap: var(--space-2);
+  }
+  /* Side by side, so that the pause menu fits a phone on its side. */
+  .pause {
+    grid-template-columns: 1fr 1fr;
+  }
+  .pause > :not(.controls, .levels) {
+    grid-column: 1 / -1;
+  }
+  /* With `.choices`, as the pause menu has a button of class `levels`. */
+  .choices.levels {
+    grid-template-columns: repeat(var(--across), 1fr);
+    gap: var(--space-1);
+  }
+  .choices.levels > .back {
+    grid-column: 1 / -1;
+  }
+  button:disabled {
+    opacity: var(--see-locked);
+    cursor: default;
   }
   h2 {
     margin: 0;

@@ -1,16 +1,43 @@
 <script lang="ts">
-  let { touch, level, start }: { touch: boolean; level: number; start: () => void } = $props();
+  import { type Choice } from "./game";
+
+  type Props = {
+    touch: boolean;
+    level: number;
+    choice: number;
+    pick: (choice: Choice) => void;
+    mark: (choice: number) => void;
+  };
+  let { touch, level, choice, pick, mark }: Props = $props();
+
+  const buttons: HTMLElement[] = $state([]);
+  $effect(() => buttons[choice]?.focus());
 </script>
 
 <!-- The game's name is drawn with the scene, so it has the same pixels. -->
 <div class={["title", { touch }]}>
-  <button type="button" onclick={start} {@attach (el) => el.focus()}>
+  <button
+    type="button"
+    class="start"
+    bind:this={buttons[0]}
+    onfocus={() => mark(0)}
+    onclick={() => pick("start")}
+  >
     <span lang="es">¡Vamos!</span>
     {#if level}
       {touch ? "Tap" : "Press Space"} for level {level + 1}
     {:else}
       {touch ? "Tap to start" : "Press Space"}
     {/if}
+  </button>
+  <button
+    type="button"
+    class="levels"
+    bind:this={buttons[1]}
+    onfocus={() => mark(1)}
+    onclick={() => pick("levels")}
+  >
+    Levels
   </button>
   <p>
     {#if touch}
@@ -35,7 +62,6 @@
   }
   button {
     position: absolute;
-    inset-block-end: var(--above-hero);
     padding: var(--space-1) var(--space-4);
     border: 0;
     border-radius: var(--radius);
@@ -47,12 +73,24 @@
     font-weight: var(--weight-bold);
     cursor: pointer;
   }
+  .start {
+    inset-block-end: var(--above-hero);
+  }
+  /* In the corner, above the part of the screen that starts the game. */
+  .levels {
+    z-index: 1;
+    inset-block-start: max(var(--space-3), env(safe-area-inset-top));
+    inset-inline-start: max(var(--space-4), env(safe-area-inset-left));
+    min-block-size: var(--tap-row);
+    background: var(--color-surface);
+    color: var(--color-text-on-surface);
+  }
   /* Focused from the start, so a finger needs no ring to find it. */
-  .touch button {
+  .touch .start {
     outline: none;
   }
   /* The whole screen starts the game, but for the sound button above it. */
-  button::after {
+  .start::after {
     content: "";
     position: fixed;
     inset: 0;
