@@ -3,6 +3,7 @@ import { HERO, HERO_LEFT, HERO_TOP } from "./art/hero";
 import { blit, canvasOf, flip, INK, tint, type Sprite } from "./art/pixels";
 import { POTATO, POTATO_LEFT, POTATO_TOP } from "./art/potato";
 import { PLACES, POLE, SCENERY } from "./art/scenery";
+import { TITLE } from "./art/title";
 import { GATE, GROUND, SHADE, TILES } from "./art/tiles";
 import { GORGE, TERRACES, VILLAGE } from "./level";
 import { cameraX, type World } from "./sim";
@@ -52,15 +53,15 @@ export function fit(deviceW: number, deviceH: number) {
   return { scale, w: Math.ceil(deviceW / scale), h: Math.ceil(deviceH / scale) };
 }
 
-/** `part` is how far the moment drawn is between the last two steps. */
+/** `part` is how far the moment drawn is between the last two steps. `time`, in seconds, turns the coins. */
 export function draw(
   ctx: CanvasRenderingContext2D,
   world: World,
   { w, h, left, right }: View,
   part: number,
+  time: number,
 ) {
   const { level, hero, tiles, pops, enemies } = world;
-  const time = performance.now() / 1000;
   const x = Math.round(hero.wasX + (hero.x - hero.wasX) * part);
   const y = Math.round(hero.wasY + (hero.y - hero.wasY) * part);
   const camera = Math.round(cameraX(x, level.width, w, left, right));
@@ -126,4 +127,9 @@ export function draw(
   }
   const s = facing(heroFrame(world, x), hero.facing);
   blit(ctx, s, x - camera - HERO_LEFT, y + down - HERO_TOP);
+}
+
+/** The name of the game, over the sky. */
+export function drawTitle(ctx: CanvasRenderingContext2D, { w, h }: View) {
+  blit(ctx, TITLE, Math.round((w - TITLE.w) / 2), Math.round((h - TITLE.h) * 0.12));
 }

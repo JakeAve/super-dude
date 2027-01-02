@@ -61,7 +61,7 @@ export const HURT_PAUSE = 0.7;
 /** How long a coin takes to rise out of a block, and how far it goes. */
 export const POP = 0.4;
 export const POP_RISE = 24;
-/** How long the hero stands in the gate before the level starts over. */
+/** How long the hero cheers in the gate before the win screen. */
 export const WIN_PAUSE = 2;
 
 // ---- Touch: the pad, where 1 is from its middle to the end of an arm ----

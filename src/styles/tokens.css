@@ -7,6 +7,7 @@
 
   --font-sans: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
   --leading-none: 1;
+  --leading-tight: 1.25;
   --leading-normal: 1.5;
 
   --color-bg: #1d1430;
@@ -16,8 +17,11 @@
   --color-accent: #cc4030;
   --color-shadow: #1d1430;
 
+  --text-sm: 0.875rem;
+  --text-lg: 1.25rem;
   --text-xl: 1.5rem;
   --weight-bold: 700;
+  --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
   --space-4: 1rem;
@@ -32,9 +36,36 @@
   --round: 4.25rem;
   --see-controls: 0.75;
 
-  /* The sound button. Over every screen. */
-  --space-1: 0.25rem;
+  /* The sound and pause buttons. Over every screen. */
   --tap: 3rem;
-  --sound-icon: 2rem;
-  --z-sound: 10;
+  --corner-icon: 2rem;
+  --z-corner: 10;
+
+  /* The title, pause, win and rotate screens. */
+  --z-screen: 5;
+  --color-scrim: rgb(29 20 48 / 55%);
+  --color-quiet: #ead9bd;
+  --color-focus: #ffb52e;
+  --radius: 0.375rem;
+  --ring: 3px;
+  /* As wide as fits between the pad and the buttons on the smallest phone. */
+  --panel: 15rem;
+  --tap-row: 2.75rem;
+  --key: 1.75rem;
+  /* The start button sits here. The hero always fits in the lowest 39% of the screen. */
+  --above-hero: 40dvh;
+  --icon-small: 1rem;
+  /* The phone is 72 pixels wide, so this keeps it sharp. */
+  --picture: 13.5rem;
+  --duration-turn: 3s;
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  /* Stripes like the awnings in the game. */
+  --band: 0.5rem;
+  --textile: repeating-linear-gradient(
+    90deg,
+    #e8447a 0 0.75rem,
+    #fff3d6 0 1.25rem,
+    #17a398 0 2rem,
+    #ffb52e 0 2.5rem
+  );
 }

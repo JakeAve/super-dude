@@ -1,20 +1,64 @@
 <script lang="ts">
+  import { MediaQuery } from "svelte/reactivity";
   import { canvasOf } from "./art/pixels";
   import { SOL } from "./art/tiles";
-  import { buttonsAt, Controls, type Input, type Point } from "./input";
-  import { LEVEL } from "./level";
-  import { newWorld, parseLevel, step } from "./sim";
+  import { type Choice, Game, type Screen } from "./game";
+  import { buttonsAt, type Input, type Point } from "./input";
+  import Menu from "./Menu.svelte";
+  import { pauseMusic, resumeMusic } from "./music";
+  import PauseButton from "./PauseButton.svelte";
+  import Rotate from "./Rotate.svelte";
   import SoundButton from "./SoundButton.svelte";
   import { hear } from "./sounds";
-  import { CLEAR, LONGEST_FRAME, STEP } from "./tuning";
-  import { draw, fit, type View } from "./view";
+  import Title from "./Title.svelte";
+  import { CLEAR } from "./tuning";
+  import { draw, drawTitle, fit, type View } from "./view";
+  import Win from "./Win.svelte";
 
   type Press = PointerEvent & { currentTarget: HTMLElement };
 
-  const controls = new Controls();
+  const game = new Game(hear);
+  const { controls } = game;
+  const upright = new MediaQuery("(pointer: coarse) and (orientation: portrait)");
+  const calm = new MediaQuery("(prefers-reduced-motion: reduce)");
+  let screen = $state<Screen>("title");
+  let choice = $state(0);
   let touch = $state(matchMedia("(pointer: coarse)").matches);
   let held = $state.raw<Input>(controls.held);
-  const show = () => (held = controls.held);
+  /** Copies what the page needs to know from the game. */
+  function show() {
+    held = controls.held;
+    choice = game.choice;
+    coins = game.world.coins;
+    if (screen === game.screen) return;
+    if (screen === "title") fillScreen();
+    screen = game.screen;
+    if (screen === "pause") pauseMusic();
+    else resumeMusic();
+  }
+  /** After a press or a release, which may pick something. */
+  function pressed() {
+    game.menu();
+    show();
+  }
+  function pick(choice: Choice) {
+    game.pick(choice);
+    show();
+  }
+  function pause() {
+    game.pause();
+    show();
+  }
+  /** The player has gone away. Coming back never starts the game again by itself. */
+  function leave() {
+    game.letGo();
+    pause();
+  }
+  /** Only on Android, as an iPad puts its own button over the coins. A browser may refuse. */
+  function fillScreen() {
+    if (!navigator.userAgent.includes("Android")) return;
+    document.documentElement.requestFullscreen?.({ navigationUI: "hide" }).catch(() => {});
+  }
   let wide = $state(0);
   let high = $state(0);
   let coins = $state(0);
@@ -23,23 +67,27 @@
   let a: HTMLElement;
   let b: HTMLElement;
 
-  function letGo() {
-    controls.letGo();
-    show();
-  }
-
   function keydown(e: KeyboardEvent) {
     // A Mac never reports a key let go while Cmd is down, so let go of everything now.
-    if (e.metaKey) letGo();
+    if (e.metaKey) {
+      game.letGo();
+      show();
+    }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === "Escape" || e.key.toLowerCase() === "p") {
+      if (e.repeat) return;
+      if (screen === "pause") pick("resume");
+      else pause();
+      return;
+    }
     if (!controls.keyDown(e.key, e.repeat)) return;
     e.preventDefault();
     touch = false;
-    show();
+    pressed();
   }
   function keyup(e: KeyboardEvent) {
     controls.keyUp(e.key);
-    show();
+    pressed();
   }
 
   function onPad(e: Press): Point {
@@ -65,7 +113,7 @@
   ) => {
     const lift = (e: PointerEvent) => {
       up(e.pointerId);
-      show();
+      pressed();
     };
     return {
       onpointerdown(e: Press) {
@@ -73,11 +121,11 @@
         e.preventDefault();
         e.currentTarget.setPointerCapture(e.pointerId);
         down(e);
-        show();
+        pressed();
       },
       onpointermove(e: Press) {
         move(e);
-        show();
+        pressed();
       },
       onpointerup: lift,
       onpointercancel: lift,
@@ -123,27 +171,27 @@
     };
   }
 
-  function play(canvas: HTMLCanvasElement) {
+  function run(canvas: HTMLCanvasElement) {
     const ctx = canvas.getContext("2d")!;
-    const world = newWorld(parseLevel(LEVEL));
     let view: View;
     let measured = "";
     let last = performance.now();
-    let due = 0;
+    /** For what moves by itself, such as the clouds. It stands still while paused. */
+    let time = 0;
     let request = requestAnimationFrame(function loop(now) {
       request = requestAnimationFrame(loop);
       // Here, not when the size changes, because resizing blanks the canvas until it is drawn.
       const size = [wide, high, devicePixelRatio, touch].join();
       if (size !== measured) view = measure(canvas);
       measured = size;
-      due += Math.min(LONGEST_FRAME, Math.max(0, now - last) / 1000);
+      const seconds = (now - last) / 1000;
       last = now;
-      for (; due >= STEP; due -= STEP) {
-        step(world, controls.read());
-        hear(world.events);
-      }
-      coins = world.coins;
-      draw(ctx, world, view, due / STEP);
+      if (upright.current) game.pause();
+      game.tick(seconds);
+      if (game.screen === "play" || (game.screen !== "pause" && !calm.current)) time += seconds;
+      show();
+      draw(ctx, game.world, view, game.part, time);
+      if (game.screen === "title") drawTitle(ctx, view);
     });
     return () => cancelAnimationFrame(request);
   }
@@ -152,18 +200,21 @@
 <svelte:window
   onkeydown={keydown}
   onkeyup={keyup}
-  onblur={letGo}
-  onpagehide={letGo}
+  onblur={leave}
+  onpagehide={leave}
   onpointerdowncapture={(e) => {
     if (e.pointerType === "touch") touch = true;
   }}
 />
-<svelte:document onvisibilitychange={letGo} />
+<svelte:document onvisibilitychange={leave} />
 
 <h1 class="sr-only">Super Dude</h1>
 <div class={["game", { touch }]} bind:clientWidth={wide} bind:clientHeight={high} {@attach quiet}>
-  <canvas aria-label="Game" {@attach play}></canvas>
-  <p class="coins"><img src={canvasOf(SOL).toDataURL()} alt="" />S/ {coins}</p>
+  <canvas aria-label="Game" {@attach run}></canvas>
+  {#if screen === "pause" || screen === "win"}<div class="scrim"></div>{/if}
+  {#if screen !== "title"}
+    <p class="coins"><img src={canvasOf(SOL).toDataURL()} alt="" />S/ {coins}</p>
+  {/if}
   <div class="pad" role="img" aria-label="Direction pad" bind:this={pad} {...padSurface}>
     <svg viewBox="0 0 48 48" shape-rendering="crispEdges" aria-hidden="true">
       <path class="base" d="M16 0h16v16h16v16H32v16H16V32H0V16h16z" />
@@ -179,6 +230,17 @@
     <span class={["a", { on: held.a }]} bind:this={a}>A</span>
   </div>
 </div>
+{#if upright.current}
+  <Rotate />
+{:else if screen === "title"}
+  <Title {touch} start={() => pick("start")} />
+{:else if screen === "pause"}
+  <Menu heading="Paused" {screen} {choice} {pick} mark={(i) => (choice = game.choice = i)} />
+{:else if screen === "win"}
+  <Win world={game.world} {choice} {pick} mark={(i) => (choice = game.choice = i)} />
+{:else}
+  <PauseButton {pause} />
+{/if}
 <SoundButton />
 
 <style>
@@ -186,18 +248,19 @@
     position: relative;
     block-size: 100dvh;
     overflow: hidden;
-    overscroll-behavior: none;
     touch-action: none;
-    user-select: none;
-    -webkit-user-select: none;
-    -webkit-touch-callout: none;
-    -webkit-tap-highlight-color: transparent;
   }
   canvas {
     display: block;
     image-rendering: pixelated;
   }
 
+  /* Under the controls, which work the menus too. */
+  .scrim {
+    position: absolute;
+    inset: 0;
+    background: var(--color-scrim);
+  }
   .coins {
     position: absolute;
     display: flex;

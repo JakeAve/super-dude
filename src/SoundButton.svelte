@@ -34,6 +34,7 @@
 
 <button
   type="button"
+  class="corner"
   aria-label="Sound"
   aria-pressed={on}
   aria-keyshortcuts="M"
@@ -51,33 +52,3 @@
     {/if}
   </svg>
 </button>
-
-<style>
-  button {
-    position: fixed;
-    inset-block-start: max(var(--space-1), env(safe-area-inset-top));
-    inset-inline-end: max(var(--space-3), env(safe-area-inset-right));
-    z-index: var(--z-sound);
-    display: grid;
-    place-items: center;
-    inline-size: var(--tap);
-    block-size: var(--tap);
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--color-text);
-    cursor: pointer;
-    touch-action: none;
-    user-select: none;
-    -webkit-user-select: none;
-    -webkit-touch-callout: none;
-    -webkit-tap-highlight-color: transparent;
-  }
-  svg {
-    inline-size: var(--sound-icon);
-    block-size: var(--sound-icon);
-    fill: currentColor;
-    filter: drop-shadow(var(--drop) var(--drop) 0 var(--color-shadow));
-    pointer-events: none;
-  }
-</style>

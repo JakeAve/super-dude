@@ -1,7 +1,7 @@
 /*
  * Every sound effect, made with Web Audio as it plays, so there are no files to load.
  */
-import { noise, running } from "./audio";
+import { noise, output, running } from "./audio";
 import { hush } from "./music";
 import type { Event } from "./sim";
 import { HURT_PAUSE, WIN_PAUSE } from "./tuning";
@@ -107,7 +107,7 @@ export function hear(events: Event[]) {
   for (const name of events) {
     if (now - (heard[name] ?? -1) < AGAIN) continue;
     heard[name] = now;
-    makeSound(context, context.destination, name, now);
+    makeSound(context, output(context), name, now);
     const quiet = HUSH[name];
     if (quiet) hush(quiet, name === "win");
   }
