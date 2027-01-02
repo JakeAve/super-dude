@@ -58,3 +58,28 @@ button {
   filter: drop-shadow(var(--drop) var(--drop) 0 var(--color-shadow));
   pointer-events: none;
 }
+
+/* A key or a round button, as named on the title and controls screens. */
+.round,
+kbd {
+  display: grid;
+  place-items: center;
+  min-inline-size: var(--key);
+  block-size: var(--key);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text-on-surface);
+  font: inherit;
+  line-height: var(--leading-none);
+}
+kbd {
+  box-sizing: border-box;
+  padding-inline: var(--space-2);
+}
+.round {
+  border-radius: var(--circle);
+}
+.round.a {
+  background: var(--color-accent);
+  color: var(--color-text);
+}
