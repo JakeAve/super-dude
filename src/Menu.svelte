@@ -4,24 +4,26 @@
    * Not a modal dialog: that would cover the sound button and the controls.
    */
   import type { Snippet } from "svelte";
-  import { type Choice, CHOICES, type Screen } from "./game";
+  import { type Choice, type Screen } from "./game";
 
   type Props = {
     heading: string;
     /** The heading's language. */
     lang?: string;
     screen: Screen;
+    choices: Choice[];
     choice: number;
     pick: (choice: Choice) => void;
     mark: (choice: number) => void;
     children?: Snippet;
   };
-  let { heading, lang, screen, choice, pick, mark, children }: Props = $props();
+  let { heading, lang, screen, choices, choice, pick, mark, children }: Props = $props();
 
   const buttons: HTMLElement[] = $state([]);
   const names = $derived<Record<Choice, string>>({
     start: "Start",
     resume: "Resume",
+    next: "Next level",
     again: screen === "win" ? "Play again" : "Start over",
     title: "Title screen",
   });
@@ -33,7 +35,7 @@
   <div class="panel" role="dialog" aria-labelledby="heading">
     <h2 id="heading" {lang}>{heading}</h2>
     {@render children?.()}
-    {#each CHOICES[screen] as id, i (id)}
+    {#each choices as id, i (id)}
       <button
         type="button"
         class={{ marked: i === choice }}
@@ -62,6 +64,8 @@
     gap: var(--space-2);
     box-sizing: border-box;
     inline-size: var(--panel);
+    max-block-size: 100dvh;
+    overflow-y: auto;
     padding: var(--space-4);
     border-block: var(--band) solid;
     border-image: var(--textile) 1;

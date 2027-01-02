@@ -7,15 +7,18 @@
 
   type Props = {
     world: World;
+    /** There is no level after this one. */
+    last: boolean;
+    choices: Choice[];
     choice: number;
     pick: (choice: Choice) => void;
     mark: (choice: number) => void;
   };
-  let { world, ...menu }: Props = $props();
+  let { world, last, ...menu }: Props = $props();
 </script>
 
 <Menu heading="¡Llegaste!" lang="es" screen="win" {...menu}>
-  <p>You made it to the sun gate.</p>
+  <p>You made it to the {last ? "last " : ""}sun gate.</p>
   <dl>
     <div>
       <dt><img src={canvasOf(SOL).toDataURL()} alt="" />Soles</dt>
