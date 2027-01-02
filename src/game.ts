@@ -90,10 +90,10 @@ export class Game {
       step(this.world, this.controls.read());
       this.#hear(this.world.events);
     }
-    if ((this.world.won ?? 0) > WIN_PAUSE) {
-      this.reached = (this.level + 1) % LEVELS.length;
-      this.#show("win");
-    }
+    if (this.world.won === null) return;
+    // Now, not after the cheer, so leaving during it does not lose the win.
+    this.reached = (this.level + 1) % LEVELS.length;
+    if (this.world.won > WIN_PAUSE) this.#show("win");
   }
   /** How far the moment to draw is between the last two steps, from 0 to 1. */
   get part() {

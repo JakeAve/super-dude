@@ -27,11 +27,13 @@ function tap(game: Game, key: string) {
   game.menu();
 }
 
-/** Puts the hero in the gate and waits for the results. */
-function win(game: Game) {
+function enterGate(game: Game) {
   const { rows } = game.world.level;
   const row = rows.findLastIndex((line) => line.includes("G"));
   Object.assign(game.world.hero, { x: rows[row].indexOf("G") * TILE, y: row * TILE - 8 });
+}
+function win(game: Game) {
+  enterGate(game);
   wait(game, WIN_PAUSE + 0.5);
   expect(game.screen).toBe("win");
 }
@@ -170,6 +172,16 @@ describe("a win", () => {
     other.pick("title");
     other.pick("start");
     expect([other.level, text(other)]).toEqual([1, text(game)]);
+  });
+
+  it("counts even if the player leaves during the cheer", () => {
+    const { game } = playing();
+    enterGate(game);
+    wait(game, 0.2);
+    game.pause();
+    expect([game.screen, game.reached]).toEqual(["pause", 1]);
+    game.pick("title");
+    expect(game.level).toBe(1);
   });
 
   it("of the last level has no next one, and the title screen starts from the first again", () => {

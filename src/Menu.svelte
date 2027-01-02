@@ -64,6 +64,8 @@
     gap: var(--space-2);
     box-sizing: border-box;
     inline-size: var(--panel);
+    max-block-size: 100dvh;
+    overflow-y: auto;
     padding: var(--space-4);
     border-block: var(--band) solid;
     border-image: var(--textile) 1;
