@@ -130,7 +130,11 @@ export class Game {
     const x = now.x !== was.x ? now.x : 0;
     const y = now.y !== was.y ? now.y : 0;
     if (this.screen === "levels") this.#walk(x, y);
-    else if (x || y) this.choice = (this.choice + (y || x) + choices.length) % choices.length;
+    else {
+      // Across only where buttons are side by side, as a held → must not move the mark elsewhere.
+      const move = y || (this.screen === "pause" ? x : 0);
+      this.choice = (this.choice + move + choices.length) % choices.length;
+    }
     if (now.a && !was.a) this.pick(choices[this.choice]);
     else if (now.b && !was.b) this.back();
   }

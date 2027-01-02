@@ -59,6 +59,13 @@ describe("the title", () => {
     }
   });
 
+  it("is started even after a press to the side", () => {
+    const { game } = open();
+    tap(game, "ArrowRight");
+    tap(game, "Enter");
+    expect(game.screen).toBe("play");
+  });
+
   it("does not jump for a finger on A either", () => {
     const { game, heard } = open();
     game.controls.fingerDown(1, ["a"]);
