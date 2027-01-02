@@ -28,4 +28,10 @@
   --pad: 9.5rem;
   --round: 4.25rem;
   --see-controls: 0.75;
+
+  /* The sound button. Over every screen. */
+  --space-1: 0.25rem;
+  --tap: 3rem;
+  --icon: 2rem;
+  --z-sound: 10;
 }
