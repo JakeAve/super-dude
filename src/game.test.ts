@@ -122,6 +122,23 @@ describe("a pause", () => {
   });
 });
 
+describe("checkpoints", () => {
+  it("are forgotten by every choice but resuming", () => {
+    for (const choice of ["resume", "again", "title", "next"] as const) {
+      const { game } = playing();
+      game.world.hero.x = game.world.level.checkpoints[0].x;
+      wait(game, 0.1);
+      expect(game.world.passed).toBe(1);
+      if (choice === "next") win(game);
+      else game.pause();
+      game.pick(choice);
+      expect([game.world.passed, game.world.saved === null]).toEqual(
+        choice === "resume" ? [1, false] : [0, true],
+      );
+    }
+  });
+});
+
 describe("a win", () => {
   it("shows after the cheer, with the results, and waits for the player", () => {
     const { game, heard } = playing();

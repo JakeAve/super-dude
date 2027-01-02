@@ -3,7 +3,7 @@ import { HERO, HERO_LEFT, HERO_TOP } from "./art/hero";
 import { type Sprite } from "./art/pixels";
 import { POTATO, POTATO_LEFT, POTATO_TOP } from "./art/potato";
 import { SCENERY } from "./art/scenery";
-import { GATE, GROUND, TILES } from "./art/tiles";
+import { CHECKPOINT, GATE, GROUND, TILES } from "./art/tiles";
 import { LEVELS } from "./level";
 import { parseLevel } from "./sim";
 import { ENEMY_H, ENEMY_W, HERO_H, HERO_W, TILE } from "./tuning";
@@ -33,7 +33,7 @@ describe("the art", () => {
     for (const s of Object.values(POTATO).flat())
       expect([s.w, s.h]).toEqual([ENEMY_W + POTATO_LEFT * 2, ENEMY_H + POTATO_TOP]);
     const standing = [HERO.stand, HERO.run, HERO.cheer, ...Object.values(POTATO)].flat();
-    expect(standing.every(onTheGround)).toBe(true);
+    expect([...standing, ...CHECKPOINT].every(onTheGround)).toBe(true);
   });
 
   it.each(LEVELS)(
@@ -53,7 +53,8 @@ describe("the art", () => {
             (enemy) =>
               x >= enemy.x && x < enemy.x + ENEMY_W && y >= enemy.y && y < enemy.y + ENEMY_H,
           );
-          return floor(at) !== floor(col) || !".S".includes(tile) || potato;
+          const checkpoint = level.checkpoints.some((c) => Math.floor(c.x / TILE) === at);
+          return floor(at) !== floor(col) || !".S".includes(tile) || potato || checkpoint;
         });
       });
       expect(inTheWay).toEqual([]);

@@ -231,6 +231,44 @@ export const TILES = {
   "-": [BRIDGE],
   o: [6, 6, 6, 4, 1.4, 4].map(coin),
 };
+const PILE = `
+.......bb.......
+......SSSS......
+.....SssssD.....
+......sssD......
+....SSSSSSSS....
+...SsssssssDD...
+....ssssssDD....
+..SSSSS.SSSSSS..
+.SssssD.SssssDD.
+.SssssD.SssssDD.
+..sDDD...sDDDD..
+`;
+const FLAG = `
+kkk.......
+kkkkkk.kk.
+yyykkkkkkk
+yyyyyyyyyy
+tttyyyyyyy
+ttttttttt.
+..ttt.ttt.
+`;
+/** An apacheta: stones left by travelers at a high place, with a flag on a pole. */
+function apacheta(reached: boolean): Sprite {
+  const s = buf(18, 32);
+  const [S, D, body] = reached
+    ? ["#fff3d6", "#a8845c", "#dcbf92"]
+    : ["#b9b6bd", "#77747f", "#96939c"];
+  const pole = reached ? "#8a5230" : "#6b6470";
+  rect(s, 7, reached ? 1 : 9, 2, reached ? 22 : 14, pole);
+  put(s, rows(PILE, { S, D, s: body, b: pole }), 1, 20);
+  if (reached) put(s, rows(FLAG, { k: "#e8447a", y: "#ffcf3f", t: "#17a398" }), 8, 2);
+  // Rolled up, and tied to the pole.
+  else rect(s, 6, 11, 4, 7, "#aaa3ac");
+  return outline(s);
+}
+/** Not reached yet, and reached. One pixel wider than a tile on each side. */
+export const CHECKPOINT = [apacheta(false), apacheta(true)];
 /** Four tiles each way, with a line around it. */
 export const GATE = gate();
 export const SOL = TILES.o[0];

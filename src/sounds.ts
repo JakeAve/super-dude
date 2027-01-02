@@ -34,6 +34,12 @@ export const SOUNDS: Record<Event, Part[]> = {
     ["noise", 900, 250, 0, 0.13, 0.5],
     ["triangle", 320, 120, 0, 0.15, 0.24],
   ],
+  // Panpipes going up, the last one held.
+  checkpoint: [
+    ...run("sine", [587, 784], 0.09, 0.15),
+    ["sine", 1175, 1175, 0.18, 0.4, 0.14],
+    ["triangle", 587, 587, 0.18, 0.4, 0.08],
+  ],
   hurt: [
     ["triangle", 520, 390, 0, 0.16, 0.24],
     ["triangle", 390, 240, 0.15, 0.32, 0.24],

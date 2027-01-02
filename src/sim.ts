@@ -5,6 +5,7 @@ import { ENEMY_H, ENEMY_W, HERO_H, HERO_W, STEP, TILE } from "./tuning";
 
 /**
  * A grid of letters. `.` is air, `S` is where the hero stands at the start and `p` is a potato.
+ * `C` is a checkpoint. It stands on level ground, where no potato walks.
  * Solid: `#` village and cliff, `t` farming terrace, `r` ruin, `?` block with a coin, `x` spent block.
  * Solid only from above: `=` awning, `-` rope bridge.
  * Touched: `o` coin, `G` the way through the sun gate. `I` is the gate's stone, only for show.
@@ -17,6 +18,8 @@ export type Level = {
   start: { x: number; y: number };
   /** Where each potato starts. They are `.` in `rows`. */
   enemies: { x: number; y: number }[];
+  /** Where the hero stands at each checkpoint, from left to right. They are `.` in `rows`. */
+  checkpoints: { x: number; y: number }[];
   /** How many coins there are, counting those in blocks. */
   coins: number;
 };
@@ -51,14 +54,14 @@ export type Enemy = {
   /** Seconds since it was stomped, or null while it walks. Harmless once stomped, and soon gone. */
   squashed: number | null;
 };
-export type Event = "jump" | "coin" | "bump" | "stomp" | "hurt" | "die" | "win";
+export type Event = "jump" | "coin" | "bump" | "stomp" | "checkpoint" | "hurt" | "die" | "win";
 export type World = {
   level: Level;
   hero: Hero;
   /** The level's letters as they are now: taken coins are `.` and spent blocks are `x`. */
   tiles: string[][];
   coins: number;
-  /** Seconds this try has taken, up to the goal. */
+  /** Seconds since the start of the level, up to the goal. Going back to a checkpoint keeps it. */
   time: number;
   enemies: Enemy[];
   /** Coins on their way out of a block, only for show. `age` is in seconds. */
@@ -67,6 +70,10 @@ export type World = {
   won: number | null;
   /** Seconds since a potato hurt the hero, or null while playing. Nothing moves until the restart. */
   hurt: number | null;
+  /** How many checkpoints the hero has passed. */
+  passed: number;
+  /** What a restart brings back: the world as it was at the last checkpoint passed, or null before any. */
+  saved: Pick<World, "hero" | "tiles" | "coins" | "enemies" | "passed"> | null;
   /** What happened in the last step. */
   events: Event[];
 };
@@ -77,14 +84,18 @@ export function parseLevel(text: string): Level {
   if (row < 0) throw new Error("The level has no S to start from.");
   if (rows.some((line) => line.length !== rows[0].length))
     throw new Error("The level's rows are not all the same length.");
+  const heroIn = (col: number, row: number) => ({
+    x: col * TILE + (TILE - HERO_W) / 2,
+    y: (row + 1) * TILE - HERO_H,
+  });
   return {
-    rows: rows.map((line) => line.replaceAll("p", ".")),
+    rows: rows.map((line) => line.replace(/[pC]/g, ".")),
     width: rows[0].length * TILE,
     height: rows.length * TILE,
-    start: {
-      x: rows[row].indexOf("S") * TILE + (TILE - HERO_W) / 2,
-      y: (row + 1) * TILE - HERO_H,
-    },
+    start: heroIn(rows[row].indexOf("S"), row),
+    checkpoints: rows
+      .flatMap((line, row) => [...line.matchAll(/C/g)].map(({ index }) => heroIn(index, row)))
+      .sort((a, b) => a.x - b.x),
     coins: text.match(/[o?]/g)?.length ?? 0,
     enemies: rows.flatMap((line, row) =>
       [...line.matchAll(/p/g)].map(({ index }) => ({
@@ -131,13 +142,20 @@ export const newWorld = (level: Level): World => ({
   pops: [],
   won: null,
   hurt: null,
+  passed: 0,
+  saved: null,
   events: [],
 });
 
-/** Back to the start with every coin, block and potato as it was. Keeps the events for whoever reads them. */
+/**
+ * Back to the last checkpoint, or the start, with every coin, block and potato as it was then.
+ * Keeps the events for whoever reads them.
+ */
 function restart(world: World, held: boolean) {
-  const { level, events } = world;
-  Object.assign(world, newWorld(level), { events });
+  const { level, events, saved } = world;
+  const time = saved ? world.time : 0;
+  // A copy, as the same checkpoint may be needed again.
+  Object.assign(world, newWorld(level), structuredClone(saved), { saved, time, events });
   // Still held, so a jump held until now does not start another.
   world.hero.held = held;
 }
@@ -249,6 +267,17 @@ function touch(world: World) {
   }
 }
 
+/** Notices a checkpoint the hero has come level with, at any height. Going back changes nothing. */
+function check(world: World) {
+  const { level, hero, tiles, coins, enemies } = world;
+  const passed = level.checkpoints.filter(({ x }) => hero.x >= x).length;
+  if (passed <= world.passed) return;
+  world.passed = passed;
+  world.events.push("checkpoint");
+  const back = heroAt(level.checkpoints[passed - 1]);
+  world.saved = structuredClone({ hero: back, tiles, coins, enemies, passed });
+}
+
 /** Potatoes walk, and turn where there is a wall or no more floor. */
 function walk({ tiles, hero, enemies }: World) {
   for (const enemy of enemies) {
@@ -326,6 +355,7 @@ export function step(world: World, input: Input) {
   world.enemies = world.enemies.filter(({ squashed }) => (squashed ?? 0) < tune.SQUASH);
   touch(world);
   if (world.won === null) meet(world);
+  check(world);
   if (hero.y > level.height) {
     world.events.push("die");
     restart(world, input.a);

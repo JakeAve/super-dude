@@ -53,7 +53,7 @@ export const GRAZE = 3;
 export const BOUNCE = 320;
 /** How long a stomped one lies flat. */
 export const SQUASH = 0.4;
-/** How long everything stands still after the hero is hurt, before the level starts over. */
+/** How long everything stands still after the hero is hurt, before he is put back. */
 export const HURT_PAUSE = 0.7;
 
 // ---- The level ----
