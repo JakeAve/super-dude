@@ -1,5 +1,6 @@
 <script lang="ts">
   import { type Choice } from "./game";
+  import ShareButtons from "./ShareButtons.svelte";
 
   type Props = {
     touch: boolean;
@@ -39,6 +40,9 @@
   >
     Levels
   </button>
+  <div class="links">
+    <ShareButtons />
+  </div>
   <p>
     {#if touch}
       <b class="round a">A</b> jumps <b class="round">B</b> runs
@@ -60,8 +64,8 @@
     block-size: 100dvh;
     padding-block-end: max(var(--space-3), env(safe-area-inset-bottom));
   }
-  button {
-    position: absolute;
+  /* The link buttons are drawn by their own component. */
+  .title :global(button) {
     padding: var(--space-1) var(--space-4);
     border: 0;
     border-radius: var(--radius);
@@ -74,13 +78,28 @@
     cursor: pointer;
   }
   .start {
+    position: absolute;
     inset-block-end: var(--above-hero);
   }
-  /* In the corner, above the part of the screen that starts the game. */
-  .levels {
+  /* In the corners, above the part of the screen that starts the game. */
+  .levels,
+  .links {
+    position: absolute;
     z-index: 1;
+  }
+  .levels {
     inset-block-start: max(var(--space-3), env(safe-area-inset-top));
     inset-inline-start: max(var(--space-4), env(safe-area-inset-left));
+  }
+  /* Under the sound button, one above the other, clear of the game's name and the pad. */
+  .links {
+    display: grid;
+    gap: var(--space-2);
+    inset-block-start: calc(max(var(--space-1), env(safe-area-inset-top)) + var(--tap));
+    inset-inline-end: max(var(--space-4), env(safe-area-inset-right));
+  }
+  .title .levels,
+  .links :global(button) {
     min-block-size: var(--tap-row);
     background: var(--color-surface);
     color: var(--color-text-on-surface);
