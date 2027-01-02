@@ -18,6 +18,7 @@ let made = 0;
 /** What the context's clock said, and when. */
 let sample: { time: number; at: number } | undefined;
 const listeners: (() => void)[] = [];
+const limiters = new WeakMap<BaseAudioContext, AudioNode>();
 const noises = new WeakMap<BaseAudioContext, AudioBuffer>();
 
 function remembered() {
@@ -102,6 +103,23 @@ export function toggleSound() {
 
 /** The context, or null while nothing can be heard. */
 export const running = () => (on && context?.state === "running" ? context : null);
+
+/** Where every sound goes. It turns many at once down, so they don't crackle.
+ * The browser makes up for that by playing everything about 3 dB louder. */
+export function output(context: BaseAudioContext) {
+  let limiter = limiters.get(context);
+  if (!limiter) {
+    limiter = new DynamicsCompressorNode(context, {
+      threshold: -6,
+      knee: 0,
+      ratio: 20,
+      attack: 0.001,
+    });
+    limiter.connect(context.destination);
+    limiters.set(context, limiter);
+  }
+  return limiter;
+}
 
 /** A second of noise. */
 export function noise(context: BaseAudioContext) {

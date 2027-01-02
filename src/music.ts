@@ -1,7 +1,7 @@
 /*
  * Plays the tune over and over, a little ahead on the audio clock so a slow frame can't stutter it.
  */
-import { noise, onAudio, running } from "./audio";
+import { noise, onAudio, output, running } from "./audio";
 import { BEAT, BPM, CHORDS, ORDER, PARTS, STEPS } from "./tune";
 
 /** Seconds. */
@@ -222,7 +222,7 @@ function update() {
   }
   timer ??= setInterval(update, 100);
   const now = live.currentTime;
-  if (!playing && now >= silentUntil) playing = startTune(live, live.destination, now + LEAD, bar);
+  if (!playing && now >= silentUntil) playing = startTune(live, output(live), now + LEAD, bar);
   playing?.fill(now + AHEAD);
 }
 onAudio(update);
