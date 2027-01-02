@@ -74,8 +74,8 @@
     -webkit-tap-highlight-color: transparent;
   }
   svg {
-    inline-size: var(--icon);
-    block-size: var(--icon);
+    inline-size: var(--sound-icon);
+    block-size: var(--sound-icon);
     fill: currentColor;
     filter: drop-shadow(var(--drop) var(--drop) 0 var(--color-shadow));
     pointer-events: none;
