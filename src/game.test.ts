@@ -98,12 +98,13 @@ describe("a pause", () => {
     expect(game.choice).toBe(1);
     tap(game, "ArrowUp");
     tap(game, "ArrowUp");
-    expect(game.choice).toBe(2);
+    expect(game.choice).toBe(3);
     tap(game, "x");
     expect(game.screen).toBe("play");
     expect(game.world.time).toBeGreaterThan(0.4);
 
     game.pause();
+    tap(game, "ArrowDown");
     tap(game, "ArrowDown");
     tap(game, "Enter");
     expect(game.screen).toBe("play");
@@ -113,6 +114,24 @@ describe("a pause", () => {
     tap(game, "ArrowUp");
     tap(game, "Enter");
     expect(game.screen).toBe("title");
+  });
+
+  it("shows the controls, and B goes back without losing the place", () => {
+    const { game } = playing();
+    wait(game, 0.5);
+    const { time } = game.world;
+    game.pause();
+    tap(game, "ArrowDown");
+    tap(game, "Enter");
+    expect(game.screen).toBe("controls");
+    wait(game, 1);
+    tap(game, "x");
+    expect([game.screen, game.choices[game.choice]]).toEqual(["pause", "controls"]);
+    tap(game, "Enter");
+    tap(game, "Enter");
+    expect(game.screen).toBe("pause");
+    game.back();
+    expect([game.screen, game.world.time]).toEqual(["play", time]);
   });
 
   it("happens only in play", () => {

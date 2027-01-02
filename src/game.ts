@@ -4,13 +4,14 @@ import { LEVELS } from "./level";
 import { type Event, newWorld, parseLevel, step, type World } from "./sim";
 import { LONGEST_FRAME, STEP, WIN_PAUSE } from "./tuning";
 
-export type Screen = "title" | "play" | "pause" | "win";
-export type Choice = "start" | "resume" | "next" | "again" | "title";
+export type Screen = "title" | "play" | "pause" | "controls" | "win";
+export type Choice = "start" | "resume" | "controls" | "back" | "next" | "again" | "title";
 
 const CHOICES: Record<Screen, Choice[]> = {
   title: ["start"],
   play: [],
-  pause: ["resume", "again", "title"],
+  pause: ["resume", "controls", "again", "title"],
+  controls: ["back"],
   win: ["next", "again", "title"],
 };
 
@@ -56,11 +57,21 @@ export class Game {
 
   pick(choice: Choice) {
     if (!this.choices.includes(choice)) return;
+    if (choice === "controls") return this.#show("controls");
+    if (choice === "back") {
+      this.#show("pause");
+      this.choice = this.choices.indexOf("controls");
+      return;
+    }
     const level =
       choice === "next" ? this.level + 1 : choice === "title" ? this.reached : this.level;
     if (level !== this.level) this.world = load((this.level = level));
     else if (choice !== "resume") this.world = newWorld(this.world.level);
     this.#show(choice === "title" ? "title" : "play");
+  }
+  /** What B does: one screen back. */
+  back() {
+    this.pick(this.screen === "controls" ? "back" : "resume");
   }
   pause() {
     if (this.screen === "play") this.#show("pause");
@@ -75,7 +86,7 @@ export class Game {
     if (now.y && now.y !== was.y)
       this.choice = (this.choice + now.y + choices.length) % choices.length;
     if (now.a && !was.a) this.pick(choices[this.choice]);
-    else if (now.b && !was.b) this.pick("resume");
+    else if (now.b && !was.b) this.back();
   }
   letGo() {
     this.controls.letGo();

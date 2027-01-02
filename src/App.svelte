@@ -3,6 +3,7 @@
   import { canvasOf } from "./art/pixels";
   import { SOL } from "./art/tiles";
   import { type Choice, Game, type Screen } from "./game";
+  import Help from "./Help.svelte";
   import { buttonsAt, type Input, type Point } from "./input";
   import { LEVELS } from "./level";
   import Menu from "./Menu.svelte";
@@ -26,6 +27,7 @@
   let screen = $state<Screen>("title");
   let choices = $state.raw<Choice[]>([]);
   let choice = $state(0);
+  const paused = (screen: Screen) => screen === "pause" || screen === "controls";
   let level = $state(game.level);
   let touch = $state(matchMedia("(pointer: coarse)").matches);
   let held = $state.raw<Input>(controls.held);
@@ -40,7 +42,7 @@
     choices = game.choices;
     level = game.level;
     remember(game.reached);
-    if (screen === "pause") pauseMusic();
+    if (paused(screen)) pauseMusic();
     else resumeMusic();
   }
   /** After a press or a release, which may pick something. */
@@ -83,8 +85,10 @@
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === "Escape" || e.key.toLowerCase() === "p") {
       if (e.repeat) return;
-      if (screen === "pause") pick("resume");
-      else pause();
+      if (paused(screen)) {
+        game.back();
+        show();
+      } else pause();
       return;
     }
     if (!controls.keyDown(e.key, e.repeat)) return;
@@ -195,7 +199,7 @@
       last = now;
       if (upright.current) game.pause();
       game.tick(seconds);
-      if (game.screen === "play" || (game.screen !== "pause" && !calm.current)) time += seconds;
+      if (game.screen === "play" || (!paused(game.screen) && !calm.current)) time += seconds;
       show();
       draw(ctx, LEVELS[game.level], game.world, view, game.part, time);
       if (game.screen === "title") drawTitle(ctx, view);
@@ -218,7 +222,7 @@
 <h1 class="sr-only">Super Dude</h1>
 <div class={["game", { touch }]} bind:clientWidth={wide} bind:clientHeight={high} {@attach quiet}>
   <canvas aria-label="Game" {@attach run}></canvas>
-  {#if screen === "pause" || screen === "win"}<div class="scrim"></div>{/if}
+  {#if paused(screen) || screen === "win"}<div class="scrim"></div>{/if}
   {#if screen !== "title"}
     <p class="coins"><img src={canvasOf(SOL).toDataURL()} alt="" />S/ {coins}</p>
   {/if}
@@ -250,6 +254,8 @@
     {pick}
     mark={(i) => (choice = game.choice = i)}
   />
+{:else if screen === "controls"}
+  <Help {touch} {choices} {choice} {pick} mark={(i) => (choice = game.choice = i)} />
 {:else if screen === "win"}
   <Win
     world={game.world}
