@@ -244,14 +244,15 @@ const PILE = `
 .SssssD.SssssDD.
 ..sDDD...sDDDD..
 `;
+/** Peru's: red, white and red, side by side. */
 const FLAG = `
-kkk.......
-kkkkkk.kk.
-yyykkkkkkk
-yyyyyyyyyy
-tttyyyyyyy
-ttttttttt.
-..ttt.ttt.
+rrr.......
+rrrwww.rrr
+rrrwwwwrrr
+rrrwwwwrrr
+rrrwwwwrrr
+RRRwwwwRRR
+...WWW.RRR
 `;
 /** An apacheta: stones left by travelers at a high place, with a flag on a pole. */
 function apacheta(reached: boolean): Sprite {
@@ -262,7 +263,7 @@ function apacheta(reached: boolean): Sprite {
   const pole = reached ? "#8a5230" : "#6b6470";
   rect(s, 7, reached ? 1 : 9, 2, reached ? 22 : 14, pole);
   put(s, rows(PILE, { S, D, s: body, b: pole }), 1, 20);
-  if (reached) put(s, rows(FLAG, { k: "#e8447a", y: "#ffcf3f", t: "#17a398" }), 8, 2);
+  if (reached) put(s, rows(FLAG, { r: "#e0202f", R: "#b01626", w: "#ffffff", W: "#dcd6dc" }), 8, 2);
   // Rolled up, and tied to the pole.
   else rect(s, 6, 11, 4, 7, "#aaa3ac");
   return outline(s);
