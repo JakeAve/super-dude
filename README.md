@@ -36,7 +36,7 @@ Where things are, in `src/`:
 
 - `sim.ts`: the rules
 - `level.ts`: the levels, as text, in the order they are played
-- `progress.ts`: remembers the level reached
+- `progress.ts`: remembers the level reached and the furthest unlocked
 - `tuning.ts`: every number that sets the feel
 - `game.ts`: the screens, and what the controls do on each
 - `tune.ts`: the music's notes, and `sounds.ts`: the effects

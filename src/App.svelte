@@ -5,7 +5,7 @@
   import { type Choice, Game, type Screen } from "./game";
   import Help from "./Help.svelte";
   import { buttonsAt, type Input, type Point } from "./input";
-  import { LEVELS } from "./level";
+  import { LEVELS, levelName } from "./level";
   import Menu from "./Menu.svelte";
   import { pauseMusic, resumeMusic } from "./music";
   import PauseButton from "./PauseButton.svelte";
@@ -20,14 +20,15 @@
 
   type Press = PointerEvent & { currentTarget: HTMLElement };
 
-  const game = new Game(hear, remembered());
+  const kept = remembered();
+  const game = new Game(hear, kept.level, kept.unlocked);
   const { controls } = game;
   const upright = new MediaQuery("(pointer: coarse) and (orientation: portrait)");
   const calm = new MediaQuery("(prefers-reduced-motion: reduce)");
   let screen = $state<Screen>("title");
   let choices = $state.raw<Choice[]>([]);
   let choice = $state(0);
-  const paused = (screen: Screen) => screen === "pause" || screen === "controls";
+  let paused = $state(false);
   let level = $state(game.level);
   let touch = $state(matchMedia("(pointer: coarse)").matches);
   let held = $state.raw<Input>(controls.held);
@@ -41,8 +42,9 @@
     screen = game.screen;
     choices = game.choices;
     level = game.level;
-    remember(game.reached);
-    if (paused(screen)) pauseMusic();
+    paused = game.paused;
+    remember(game.reached, game.unlocked);
+    if (paused) pauseMusic();
     else resumeMusic();
   }
   /** After a press or a release, which may pick something. */
@@ -85,7 +87,7 @@
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === "Escape" || e.key.toLowerCase() === "p") {
       if (e.repeat) return;
-      if (paused(screen)) {
+      if (paused || screen === "levels") {
         game.back();
         show();
       } else pause();
@@ -199,7 +201,7 @@
       last = now;
       if (upright.current) game.pause();
       game.tick(seconds);
-      if (game.screen === "play" || (!paused(game.screen) && !calm.current)) time += seconds;
+      if (game.screen === "play" || (!game.paused && !calm.current)) time += seconds;
       show();
       draw(ctx, LEVELS[game.level], game.world, view, game.part, time);
       if (game.screen === "title") drawTitle(ctx, view);
@@ -222,9 +224,13 @@
 <h1 class="sr-only">Super Dude</h1>
 <div class={["game", { touch }]} bind:clientWidth={wide} bind:clientHeight={high} {@attach quiet}>
   <canvas aria-label="Game" {@attach run}></canvas>
-  {#if paused(screen) || screen === "win"}<div class="scrim"></div>{/if}
-  {#if screen !== "title"}
-    <p class="coins"><img src={canvasOf(SOL).toDataURL()} alt="" />S/ {coins}</p>
+  {#if paused || screen === "levels" || screen === "win"}<div class="scrim"></div>{/if}
+  <!-- Not behind the pick from the title, where no level is being played. -->
+  {#if screen !== "title" && (screen !== "levels" || paused)}
+    <div class="hud">
+      <p class="coins"><img src={canvasOf(SOL).toDataURL()} alt="" />S/ {coins}</p>
+      <p class="level">{levelName(level)}</p>
+    </div>
   {/if}
   <div class="pad" role="img" aria-label="Direction pad" bind:this={pad} {...padSurface}>
     <svg viewBox="0 0 48 48" shape-rendering="crispEdges" aria-hidden="true">
@@ -244,10 +250,21 @@
 {#if upright.current}
   <Rotate />
 {:else if screen === "title"}
-  <Title {touch} {level} start={() => pick("start")} />
+  <Title {touch} {level} {choice} {pick} mark={(i) => (choice = game.choice = i)} />
 {:else if screen === "pause"}
   <Menu
     heading="Paused"
+    {screen}
+    {choices}
+    {choice}
+    {pick}
+    mark={(i) => (choice = game.choice = i)}
+  >
+    <p>{levelName(level)}</p>
+  </Menu>
+{:else if screen === "levels"}
+  <Menu
+    heading="Levels"
     {screen}
     {choices}
     {choice}
@@ -259,7 +276,7 @@
 {:else if screen === "win"}
   <Win
     world={game.world}
-    last={game.last}
+    {level}
     {choices}
     {choice}
     {pick}
@@ -288,18 +305,26 @@
     inset: 0;
     background: var(--color-scrim);
   }
-  .coins {
+  .hud {
     position: absolute;
-    display: flex;
-    align-items: center;
     inset-block-start: max(var(--space-3), env(safe-area-inset-top));
     inset-inline-start: max(var(--space-4), env(safe-area-inset-left));
-    margin: 0;
-    font-size: var(--text-xl);
     font-weight: var(--weight-bold);
     line-height: var(--leading-none);
     text-shadow: var(--drop) var(--drop) 0 var(--color-shadow);
     pointer-events: none;
+  }
+  .hud p {
+    margin: 0;
+  }
+  .coins {
+    display: flex;
+    align-items: center;
+    font-size: var(--text-xl);
+  }
+  .hud .level {
+    margin-block-start: var(--space-1);
+    font-size: var(--text-sm);
   }
   .coins img {
     inline-size: var(--icon);
