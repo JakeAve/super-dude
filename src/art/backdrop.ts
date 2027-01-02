@@ -47,10 +47,17 @@ function peaks(): Sprite {
 }
 
 const MIST = "#d3e5e4";
-/** Lower down it fades away, so a hole never looks like ground. */
+/** Around the level's floors and below, it fades away, so a hole never looks like ground. */
 function misty(s: Sprite): Sprite {
-  const thick = (i: number) => Math.max(0, Math.floor((Math.floor(i / s.w) - 116) / 12)) / 8;
-  return { ...s, p: s.p.map((c, i) => c && mix(c, MIST, thick(i))) };
+  const mixed = new Map<string, string>();
+  const p = s.p.map((c, i) => {
+    const step = Math.floor((Math.floor(i / s.w) - 88) / 4);
+    if (!c || step <= 0) return c;
+    const key = c + step;
+    if (!mixed.has(key)) mixed.set(key, mix(c, MIST, step / 34));
+    return mixed.get(key)!;
+  });
+  return { ...s, p };
 }
 
 function hills(): Sprite {
@@ -59,7 +66,6 @@ function hills(): Sprite {
   for (let x = 0; x < w; x++) {
     const top = Math.round(108 + wave(x, w, [3, 10], [7, 6], [19, 2]));
     rect(s, x, top, 1, H - top, "#8db3b8");
-    rect(s, x, top, 1, 2, "#a3c6c6");
   }
   return misty(s);
 }
@@ -97,37 +103,43 @@ function near([terraces, gorge, ruins]: Parts, levelW: number): Sprite {
   const [t, g, r, end] = [at(terraces), at(gorge), at(ruins), at(levelW) + 300];
   const s = buf(end, H);
   const peak = r + 190;
+  // Nothing level or light-edged lies near the height of a floor, where it would look like one.
   const top = (x: number) => {
-    const roll = 140 + wave(x, 512, [2, 7], [5, 3]);
-    if (x >= t && x < g) return 140 - Math.sin(((x - t) / (g - t)) * Math.PI) * 62;
-    if (x >= g && x < r) {
-      const middle = Math.min(x - g, r - x) / ((r - g) / 2);
-      return middle < 0.3 ? 118 - middle * 60 : Math.min(H, 100 + (middle - 0.3) * 420);
+    const roll = 122 + wave(x, 512, [2, 7], [5, 3]);
+    if (x >= t && x < g) {
+      const into = Math.min(x - t, g - x);
+      return Math.max(74 - Math.sin(((x - t) / (g - t)) * Math.PI) * 26, 122 - into * 1.3);
     }
-    if (x >= r) return Math.min(roll - 36, 54 + Math.abs(x - peak) ** 1.12 * 0.9);
+    if (x >= g && x < r) {
+      const into = Math.min(x - g, r - x);
+      return Math.min(H, into < 40 ? 60 + into * 0.3 : 72 + (into - 40) * 2.6);
+    }
+    if (x >= r) return Math.min(roll - 32, 50 + Math.abs(x - peak) ** 1.12 * 0.9);
     return roll;
   };
   for (let x = 0; x < end; x++) {
     const farmed = x >= t && x < g;
     const bump = noise(x >> 2, 4) * 3;
+    const raw = top(x) + (farmed ? 0 : bump);
     // Terraces are cut level, so their edges step.
-    const y = Math.round(farmed ? Math.ceil(top(x) / 9) * 9 : top(x) + bump);
+    const y = Math.round(farmed && raw < 80 ? Math.ceil(raw / 7) * 7 : raw);
     if (x < g || x >= r) {
       rect(s, x, y, 1, H - y, GREEN);
       if (farmed)
-        for (let row = y; row < H; row += 9) {
+        for (let row = y; row < 84; row += 7) {
           rect(s, x, row, 1, 2, PALE);
-          rect(s, x, row + 6, 1, 3, DEEP);
+          rect(s, x, row + 5, 1, 2, DEEP);
         }
       else if (x >= r && x > peak) rect(s, x, y, 1, Math.min(40, H - y), DEEP);
-      rect(s, x, y, 1, 2, PALE);
     }
-    // The gorge's far side slopes down in front of the hills after it.
-    const rock = x < r ? y : Math.round(118 + (x - r) * 1.6 + bump);
-    if (x < g || rock >= H) continue;
+    // The sides of the gorge slope down in front of the hills next to it.
+    const past = Math.max(g - x, x - r);
+    const rock = past < 0 ? y : Math.round(60 + past * 2.6 + bump);
+    if (rock >= H) continue;
     rect(s, x, rock, 1, H - rock, ROCK);
     for (let row = rock; row < H; row++)
-      if ((row + Math.round(noise(x >> 3, 2) * 4)) % 11 < 2) rect(s, x, row, 1, 1, CRACK);
+      if ((row + Math.round(x * 0.45 + noise(x >> 3, 2) * 4)) % 11 < 2)
+        rect(s, x, row, 1, 1, CRACK);
     rect(s, x, rock, 1, 2, LEDGE);
   }
   for (const x of [26, 96, 128, 210, 300, 334, 420, 500]) {
@@ -147,11 +159,11 @@ function near([terraces, gorge, ruins]: Parts, levelW: number): Sprite {
     rect(s, x + 7, y + 4, 4, 9, DEEP);
   }
   const out = misty(s);
-  for (let x = g; x < r + 38; x++) {
-    rect(out, x, 176, 1, H - 176, RIVER);
-    for (const row of [177, 181, 186])
-      if (noise(x >> 3, row) < 0.4) rect(out, x, row, 1, 1, RIPPLE);
-  }
+  for (let y = 176; y < H; y++)
+    for (let x = g - (y - 176) * 2; x < r + (y - 176) * 2; x++) {
+      const ripple = [177, 181, 186].includes(y) && noise(x >> 3, y) < 0.4;
+      rect(out, x, y, 1, 1, ripple ? RIPPLE : RIVER);
+    }
   return out;
 }
 
