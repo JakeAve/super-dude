@@ -14,10 +14,12 @@ test("opens the sheet and copies nothing", async () => {
   expect(copy).not.toHaveBeenCalled();
 });
 
-test("closing the sheet copies nothing", async () => {
-  const copy = vi.fn(async () => {});
-  expect(await share(url, nav(fails("AbortError"), copy))).toBeNull();
-  expect(copy).not.toHaveBeenCalled();
+test("closing the sheet, or a second press while it is open, copies nothing", async () => {
+  for (const name of ["AbortError", "InvalidStateError"]) {
+    const copy = vi.fn(async () => {});
+    expect(await share(url, nav(fails(name), copy))).toBeNull();
+    expect(copy).not.toHaveBeenCalled();
+  }
 });
 
 test("copies where there is no sheet, or it fails", async () => {

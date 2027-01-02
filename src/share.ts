@@ -13,8 +13,9 @@ export async function share(url: string, nav: Navigator = navigator) {
       await nav.share({ title: TITLE, url });
       return null;
     } catch (error) {
-      // The player closed the sheet.
-      if ((error as Error).name === "AbortError") return null;
+      // The player closed the sheet, or pressed again while it was still open.
+      const { name } = error as Error;
+      if (name === "AbortError" || name === "InvalidStateError") return null;
     }
   }
   return copy(url, nav);
