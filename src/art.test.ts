@@ -53,8 +53,11 @@ describe("the art", () => {
             (enemy) =>
               x >= enemy.x && x < enemy.x + ENEMY_W && y >= enemy.y && y < enemy.y + ENEMY_H,
           );
+          const animal = [...level.llamas, ...(level.dog ? [level.dog] : [])].some(
+            (friend) => Math.abs(x - friend.x) < TILE * 1.5 && y >= friend.y - TILE * 2,
+          );
           const checkpoint = level.checkpoints.some((c) => Math.floor(c.x / TILE) === at);
-          return floor(at) !== floor(col) || !".S".includes(tile) || potato || checkpoint;
+          return floor(at) !== floor(col) || !".S".includes(tile) || potato || checkpoint || animal;
         });
       });
       expect(inTheWay).toEqual([]);

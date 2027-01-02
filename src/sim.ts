@@ -1,11 +1,25 @@
 // The rules: no DOM, no canvas. Every number that sets the feel is in tuning.ts.
 import type { Input } from "./input";
 import * as tune from "./tuning";
-import { ENEMY_H, ENEMY_W, HERO_H, HERO_W, STEP, TILE } from "./tuning";
+import {
+  CONDOR_NECK,
+  CONDOR_W,
+  ENEMY_H,
+  ENEMY_W,
+  HERO_H,
+  HERO_W,
+  LLAMA_BACK,
+  LLAMA_W,
+  STEP,
+  TILE,
+} from "./tuning";
 
 /**
  * A grid of letters. `.` is air, `S` is where the hero stands at the start and `p` is a potato.
  * `C` is a checkpoint. It stands on level ground, where no potato walks.
+ * `L` is a llama to spring off and `D` a schnauzer to befriend, both standing like `p`.
+ * `V` is a condor to ride, whose back is at the top of that row, as the floor beside it is.
+ * It flies right as far as the `v` after it in the row.
  * Solid: `#` village and cliff, `t` farming terrace, `r` ruin, `?` block with a coin, `x` spent block.
  * Solid only from above: `=` awning, `-` rope bridge.
  * Touched: `o` coin, `G` the way through the sun gate. `I` is the gate's stone, only for show.
@@ -16,10 +30,16 @@ export type Level = {
   width: number;
   height: number;
   start: { x: number; y: number };
-  /** Where each potato starts. They are `.` in `rows`. */
+  /** Where each potato starts. The animals and they are `.` in `rows`. */
   enemies: { x: number; y: number }[];
   /** Where the hero stands at each checkpoint, from left to right. They are `.` in `rows`. */
   checkpoints: { x: number; y: number }[];
+  /** `y` is the top of its back. */
+  llamas: { x: number; y: number }[];
+  /** `y` is the top of its back, which flies between these two left edges. */
+  condors: { y: number; from: number; to: number }[];
+  /** The middle of its feet. */
+  dog: { x: number; y: number } | null;
   /** How many coins there are, counting those in blocks. */
   coins: number;
 };
@@ -54,7 +74,30 @@ export type Enemy = {
   /** Seconds since it was stomped, or null while it walks. Harmless once stomped, and soon gone. */
   squashed: number | null;
 };
-export type Event = "jump" | "coin" | "bump" | "stomp" | "checkpoint" | "hurt" | "die" | "win";
+export type Condor = Level["condors"][number] & { x: number; wasX: number };
+/** The schnauzer. `x` is its middle and `y` its feet. */
+export type Dog = {
+  x: number;
+  y: number;
+  wasX: number;
+  wasY: number;
+  facing: -1 | 1;
+  /** It waits, then follows the hero, then goes home once it has saved him. */
+  mood: "waiting" | "following" | "leaving";
+  /** Seconds since it set off home. */
+  gone: number;
+};
+export type Event =
+  | "jump"
+  | "coin"
+  | "bump"
+  | "stomp"
+  | "spring"
+  | "bark"
+  | "checkpoint"
+  | "hurt"
+  | "die"
+  | "win";
 export type World = {
   level: Level;
   hero: Hero;
@@ -64,6 +107,8 @@ export type World = {
   /** Seconds since the start of the level, up to the goal. Going back to a checkpoint keeps it. */
   time: number;
   enemies: Enemy[];
+  condors: Condor[];
+  dog: Dog | null;
   /** Coins on their way out of a block, only for show. `age` is in seconds. */
   pops: { col: number; row: number; age: number }[];
   /** Seconds since the goal was reached, or null while playing. */
@@ -73,7 +118,7 @@ export type World = {
   /** How many checkpoints the hero has passed. */
   passed: number;
   /** What a restart brings back: the world as it was at the last checkpoint passed, or null before any. */
-  saved: Pick<World, "hero" | "tiles" | "coins" | "enemies" | "passed"> | null;
+  saved: Pick<World, "hero" | "tiles" | "coins" | "enemies" | "dog" | "passed"> | null;
   /** What happened in the last step. */
   events: Event[];
 };
@@ -88,8 +133,14 @@ export function parseLevel(text: string): Level {
     x: col * TILE + (TILE - HERO_W) / 2,
     y: (row + 1) * TILE - HERO_H,
   });
+  /** Every place this letter stands in the grid. */
+  const all = (letter: string) =>
+    rows.flatMap((line, row) =>
+      [...line.matchAll(new RegExp(letter, "g"))].map(({ index }) => ({ col: index, row })),
+    );
+  const dog = all("D").map(({ col, row }) => ({ x: (col + 0.5) * TILE, y: (row + 1) * TILE }))[0];
   return {
-    rows: rows.map((line) => line.replace(/[pC]/g, ".")),
+    rows: rows.map((line) => line.replace(/[pCLVvD]/g, ".")),
     width: rows[0].length * TILE,
     height: rows.length * TILE,
     start: heroIn(rows[row].indexOf("S"), row),
@@ -97,12 +148,20 @@ export function parseLevel(text: string): Level {
       .flatMap((line, row) => [...line.matchAll(/C/g)].map(({ index }) => heroIn(index, row)))
       .sort((a, b) => a.x - b.x),
     coins: text.match(/[o?]/g)?.length ?? 0,
-    enemies: rows.flatMap((line, row) =>
-      [...line.matchAll(/p/g)].map(({ index }) => ({
-        x: index * TILE + (TILE - ENEMY_W) / 2,
-        y: (row + 1) * TILE - ENEMY_H,
-      })),
-    ),
+    enemies: all("p").map(({ col, row }) => ({
+      x: col * TILE + (TILE - ENEMY_W) / 2,
+      y: (row + 1) * TILE - ENEMY_H,
+    })),
+    llamas: all("L").map(({ col, row }) => ({
+      x: col * TILE,
+      y: (row + 1) * TILE - LLAMA_BACK,
+    })),
+    condors: all("V").map(({ col, row }) => {
+      const end = rows[row].indexOf("v", col);
+      if (end < 0) throw new Error("A condor V has no v to fly to.");
+      return { y: row * TILE, from: col * TILE, to: (end + 1) * TILE - CONDOR_W };
+    }),
+    dog: dog ?? null,
   };
 }
 
@@ -139,6 +198,15 @@ export const newWorld = (level: Level): World => ({
     awake: false,
     squashed: null,
   })),
+  condors: level.condors.map((condor) => ({ ...condor, x: condor.from, wasX: condor.from })),
+  dog: level.dog && {
+    ...level.dog,
+    wasX: level.dog.x,
+    wasY: level.dog.y,
+    facing: -1,
+    mood: "waiting",
+    gone: 0,
+  },
   pops: [],
   won: null,
   hurt: null,
@@ -250,6 +318,68 @@ function move(world: World) {
       : Math.ceil(hero.y / TILE) * TILE;
     hero.vy = 0;
   }
+  if (hero.vy > 0) land(world, feet);
+}
+
+const over = (hero: Hero, x: number, w: number) => hero.x < x + w && hero.x + HERO_W > x;
+
+/** A llama's back throws the hero up, and a condor's holds him. Only from above, as a ledge. */
+function land({ hero, level, condors, events }: World, feet: number) {
+  const onto = (x: number, w: number, y: number) =>
+    feet <= y && hero.y + HERO_H >= y && over(hero, x, w);
+  const llama = level.llamas.find(({ x, y }) => onto(x, LLAMA_W, y));
+  const condor = condors.find(({ x, y }) => onto(x, CONDOR_W, y));
+  if (llama) {
+    hero.y = llama.y - HERO_H;
+    hero.vy = -tune.SPRING;
+    // So A makes it higher, and never a second jump.
+    hero.coyote = hero.buffer = 0;
+    events.push("spring");
+  } else if (condor) {
+    hero.y = condor.y - HERO_H;
+    hero.vy = 0;
+    hero.grounded = true;
+  }
+}
+
+/** A condor flies while it alone holds the hero, who cannot walk off its front on the way, waits while he is in the air over it, else goes back. */
+function fly({ tiles, hero, condors }: World) {
+  const row = Math.floor((hero.y + HERO_H) / TILE);
+  const held = under(hero).some(({ col }) => solidAt(tiles, col, row));
+  for (const condor of condors) {
+    const above = over(hero, condor.x, CONDOR_W) && hero.y + HERO_H <= condor.y;
+    const ridden = above && hero.grounded && hero.y + HERO_H === condor.y && !held;
+    if (above && !ridden) continue;
+    const x = toward(condor.x, ridden ? condor.to : condor.from, tune.CONDOR_FLY * STEP);
+    if (ridden) {
+      hero.x += x - condor.x;
+      // Holding right is what a player does, and should not drop him in the gorge.
+      if (x !== condor.to) hero.x = Math.min(hero.x, x + CONDOR_NECK - HERO_W);
+    }
+    condor.x = x;
+  }
+}
+
+/** The schnauzer joins whoever touches it, and trots along a little behind. */
+function trot({ hero, dog, events }: World) {
+  if (!dog) return;
+  if (dog.mood === "waiting") {
+    const met =
+      over(hero, dog.x - TILE / 2, TILE) && hero.y < dog.y && hero.y + HERO_H > dog.y - TILE;
+    if (met) {
+      dog.mood = "following";
+      events.push("bark");
+    }
+  } else if (dog.mood === "following") {
+    const x = hero.x + HERO_W / 2 - hero.facing * tune.DOG_BEHIND;
+    if (Math.abs(x - dog.x) > 1) dog.facing = x > dog.x ? 1 : -1;
+    dog.x += (x - dog.x) * tune.DOG_KEEN * STEP;
+    dog.y += (hero.y + HERO_H - dog.y) * tune.DOG_KEEN * STEP;
+  } else {
+    dog.gone += STEP;
+    dog.facing = -1;
+    dog.x -= tune.RUN * STEP;
+  }
 }
 
 /** Takes the coins the hero touches, and notices the goal. */
@@ -269,13 +399,13 @@ function touch(world: World) {
 
 /** Notices a checkpoint the hero has come level with, at any height. Going back changes nothing. */
 function check(world: World) {
-  const { level, hero, tiles, coins, enemies } = world;
+  const { level, hero, tiles, coins, enemies, dog } = world;
   const passed = level.checkpoints.filter(({ x }) => hero.x >= x).length;
   if (passed <= world.passed) return;
   world.passed = passed;
   world.events.push("checkpoint");
   const back = heroAt(level.checkpoints[passed - 1]);
-  world.saved = structuredClone({ hero: back, tiles, coins, enemies, passed });
+  world.saved = structuredClone({ hero: back, tiles, coins, enemies, dog, passed });
 }
 
 /** Potatoes walk, and turn where there is a wall or no more floor. */
@@ -322,7 +452,15 @@ function meet(world: World) {
   // Rising with the feet still above one is harmless: a late jump, or a bounce off its neighbor.
   const deep = ({ x }: Enemy) =>
     hero.x < x + ENEMY_W - tune.GRAZE && hero.x + HERO_W > x + tune.GRAZE;
-  if (met.some((enemy) => !above(enemy) && deep(enemy))) {
+  const bites = met.filter((enemy) => !above(enemy) && deep(enemy));
+  if (!bites.length) return;
+  const { dog } = world;
+  if (dog?.mood === "following") {
+    // The schnauzer sees this one off, and has then done its part.
+    for (const enemy of bites) enemy.squashed = 0;
+    dog.mood = "leaving";
+    events.push("bark");
+  } else {
     world.hurt = 0;
     events.push("hurt");
   }
@@ -337,6 +475,8 @@ export function step(world: World, input: Input) {
   hero.wasX = hero.x;
   hero.wasY = hero.y;
   for (const enemy of world.enemies) enemy.wasX = enemy.x;
+  for (const condor of world.condors) condor.wasX = condor.x;
+  if (world.dog) [world.dog.wasX, world.dog.wasY] = [world.dog.x, world.dog.y];
   if (world.hurt !== null) {
     world.hurt += STEP;
     if (world.hurt > tune.HURT_PAUSE) restart(world, input.a);
@@ -351,6 +491,8 @@ export function step(world: World, input: Input) {
   jump(world, given);
   steer(hero, given);
   move(world);
+  fly(world);
+  trot(world);
   walk(world);
   world.enemies = world.enemies.filter(({ squashed }) => (squashed ?? 0) < tune.SQUASH);
   touch(world);

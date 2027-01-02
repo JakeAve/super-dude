@@ -5,6 +5,7 @@ import { cameraX, type Event, newWorld, parseLevel, step, type World } from "./s
 import {
   BOUNCE,
   BUFFER,
+  CONDOR_W,
   COYOTE,
   ENEMY_H,
   ENEMY_W,
@@ -12,6 +13,7 @@ import {
   HERO_W,
   HURT_PAUSE,
   JUMP,
+  LLAMA_BACK,
   MAX_FALL,
   RUN,
   SQUASH,
@@ -352,6 +354,126 @@ describe("potatoes", () => {
   });
 });
 
+describe("llamas", () => {
+  const meadow = [...Array(9).fill(AIR), `..S...L${AIR.slice(7)}`, FLOOR].join("\n");
+  /** How high the hero gets after dropping onto the llama. */
+  function spring(a: boolean) {
+    const world = standing(meadow);
+    const [llama] = world.level.llamas;
+    Object.assign(world.hero, { x: llama.x, y: llama.y - HERO_H - TILE, grounded: false });
+    world.hero.held = a;
+    let top = llama.y;
+    const all: Event[] = [];
+    go(world, 1, { a }, () => {
+      all.push(...world.events);
+      if (all.includes("spring")) top = Math.min(top, world.hero.y + HERO_H);
+    });
+    expect(all).toContain("spring");
+    return llama.y - top;
+  }
+
+  it("throw the hero who lands on one, much higher with A held", () => {
+    expect(spring(false)).toBeGreaterThan(TILE);
+    expect(spring(true)).toBeGreaterThan(7 * TILE);
+  });
+
+  it("are walked past from the side", () => {
+    const world = standing(meadow);
+    expect(happens(world, 1.5, { x: 1 })).toEqual([]);
+    expect(world.hero.x).toBeGreaterThan(world.level.llamas[0].x + TILE);
+    expect(world.hero.y + HERO_H).toBe(world.level.llamas[0].y + LLAMA_BACK);
+  });
+});
+
+describe("condors", () => {
+  const gorge = [
+    ...Array(9).fill(".".repeat(30)),
+    `S${".".repeat(29)}`,
+    `####V${".".repeat(14)}v${"#".repeat(10)}`,
+  ].join("\n");
+  /** Walks on until the condor alone holds the hero. */
+  function aboard() {
+    const world = standing(gorge);
+    while (world.hero.x < 4 * TILE) go(world, STEP, { x: 1 });
+    go(world, 0.3);
+    return { world, condor: world.condors[0] };
+  }
+
+  it("wait for the hero, then carry him over and stay while he is on", () => {
+    const world = standing(gorge);
+    go(world, 2);
+    expect(world.condors[0].x).toBe(world.condors[0].from);
+    const { world: flown, condor } = aboard();
+    go(flown, 5);
+    expect(condor.x).toBe(condor.to);
+    expect(flown.hero.grounded).toBe(true);
+    go(flown, 1.5, { x: 1 });
+    expect(flown.hero.x).toBeGreaterThan(21 * TILE);
+  });
+
+  it("keep a hero who holds right from walking off on the way", () => {
+    const { world } = aboard();
+    go(world, 6, { x: 1 });
+    expect(world.hero.x).toBeGreaterThan(21 * TILE);
+    expect(world.hero.y).toBe(9 * TILE - HERO_H + TILE);
+  });
+
+  it("wait under a hero who jumps straight up, and catch him again", () => {
+    const { world, condor } = aboard();
+    const at = condor.x;
+    go(world, 0.4, { a: true });
+    expect(condor.x).toBe(at);
+    go(world, 1);
+    expect(world.hero.grounded).toBe(true);
+    expect(condor.x).toBeGreaterThan(at);
+  });
+
+  it("go back for a hero who has gone back", () => {
+    const { world, condor } = aboard();
+    world.hero.x = TILE;
+    world.hero.y = 10 * TILE - HERO_H;
+    go(world, 5);
+    expect(condor.x).toBe(condor.from);
+  });
+
+  it("need somewhere to fly to", () => {
+    expect(() => parseLevel("S.V.\n####")).toThrow("fly to");
+  });
+});
+
+describe("the schnauzer", () => {
+  const street = (row: string) => [...Array(9).fill(AIR), row.padEnd(60, "."), FLOOR].join("\n");
+
+  it("follows once met, and sees off the next potato, only that once", () => {
+    const world = standing(street("S..D.....p.......p"));
+    expect(world.dog!.mood).toBe("waiting");
+    const all = happens(world, 1.5, { x: 1 });
+    expect(all).toEqual(["bark", "bark"]);
+    expect(world.dog!.mood).toBe("leaving");
+    expect(world.hurt).toBeNull();
+    expect(happens(world, 2, { x: 1 })).toContain("hurt");
+  });
+
+  it("is still at the hero's side after a restart from a checkpoint", () => {
+    const world = standing(street("S..D.....C"));
+    go(world, 2, { x: 1 });
+    expect(world.passed).toBe(1);
+    world.hero.y = world.level.height + 1;
+    go(world, STEP);
+    expect(world.dog!.mood).toBe("following");
+    expect(Math.abs(world.dog!.x - world.hero.x)).toBeLessThan(3 * TILE);
+  });
+
+  it("waits again after a fall", () => {
+    const world = standing(street("S..D"));
+    go(world, 1, { x: 1 });
+    expect(world.dog!.mood).toBe("following");
+    world.hero.y = world.level.height + 1;
+    go(world, STEP);
+    expect(world.dog).toEqual(newWorld(world.level).dog);
+  });
+});
+
 describe("the ends of a try", () => {
   it("put everything back after a fall", () => {
     const world = standing(["......", ".?....", "......", "......", ".So...", "###..."].join("\n"));
@@ -481,6 +603,24 @@ const RUNS: [from: number, to: number][][] = [
     [252, 265],
   ],
   [[76, 88]],
+  [],
+  [],
+  [],
+  [[153, 167]],
+  [
+    [46, 60],
+    [149, 163],
+  ],
+  [[170, 184]],
+  [
+    [104, 118],
+    [157, 171],
+  ],
+  [
+    [68, 82],
+    [161, 175],
+    [269, 283],
+  ],
 ];
 
 describe.each(LEVELS.map(({ text, starts }, i) => ({ text, starts, runs: RUNS[i] ?? [] })))(
@@ -526,12 +666,17 @@ describe.each(LEVELS.map(({ text, starts }, i) => ({ text, starts, runs: RUNS[i]
     });
 
     /**
+     * Stands still on a condor in flight.
      * Holds right, and presses A this many pixels before a hole or a wall, and when a potato is near.
      * Runs in these columns. Returns the seconds taken, or where it died.
      */
     function play(ahead: number, runs: [from: number, to: number][], world = standing(text)) {
+      const tile = (col: number, row: number) => !".oSGI".includes(world.tiles[row]?.[col] ?? ".");
       const filled = (col: number, row: number) =>
-        !".oSGI".includes(world.tiles[row]?.[col] ?? ".");
+        tile(col, row) ||
+        world.condors.some(
+          (c) => c.y === row * TILE && c.x < (col + 1) * TILE && c.x + CONDOR_W > col * TILE,
+        );
       for (let seconds = 0; seconds < 120; seconds += STEP) {
         const { x, y, vy, grounded } = world.hero;
         const col = Math.floor((x + HERO_W + ahead) / TILE);
@@ -540,9 +685,16 @@ describe.each(LEVELS.map(({ text, starts }, i) => ({ text, starts, runs: RUNS[i]
           (e) =>
             e.squashed === null && e.y + ENEMY_H === row * TILE && e.x > x && e.x - x < 3 * TILE,
         );
+        const flying =
+          grounded &&
+          world.condors.some(
+            (c) => c.y === y + HERO_H && c.x < c.to && x + HERO_W > c.x && x < c.x + CONDOR_W,
+          ) &&
+          !tile(Math.floor(x / TILE), row) &&
+          !tile(Math.floor((x + HERO_W - 1) / TILE), row);
         const a = grounded ? !filled(col, row) || filled(col, row - 1) || potato : vy < 0;
         const b = runs.some(([from, to]) => x > from * TILE && x < to * TILE);
-        step(world, { x: 1, y: 0, a, b });
+        step(world, flying ? { x: 0, y: 0, a: false, b: false } : { x: 1, y: 0, a, b });
         if (world.events.includes("win")) return seconds;
         if (world.events.includes("die") || world.hurt !== null)
           return `died at column ${Math.floor(x / TILE)}`;

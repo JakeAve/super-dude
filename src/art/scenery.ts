@@ -1,7 +1,7 @@
 // Things to look at along the way. None of it is solid, so it is paler than the ground and has no outline.
 import { buf, mix, rect, rows, set, tint, type Palette, type Sprite } from "./pixels.ts";
 
-const COLORS: Palette = {
+export const COLORS: Palette = {
   w: "#fff3e0",
   W: "#dcc7b0",
   b: "#8a5a3c",
@@ -18,7 +18,7 @@ const COLORS: Palette = {
   c: "#d9ae52",
   C: "#a47c38",
 };
-const LLAMA = `
+export const LLAMA = `
 .................r..r...
 .................ww.ww..
 .................wwwwww.

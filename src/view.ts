@@ -1,3 +1,4 @@
+import { CONDOR, CONDOR_TOP, DOG, DOG_H, DOG_W, LLAMA, LLAMA_LEFT, LLAMA_TOP } from "./art/animals";
 import { makeBackdrop } from "./art/backdrop";
 import { HERO, HERO_LEFT, HERO_TOP } from "./art/hero";
 import { blit, canvasOf, flip, INK, tint, type Sprite } from "./art/pixels";
@@ -7,7 +8,7 @@ import { TITLE } from "./art/title";
 import { CHECKPOINT, GATE, GROUND, SHADE, TILES } from "./art/tiles";
 import type { Stage } from "./level";
 import { cameraX, type World } from "./sim";
-import { HERO_H, HERO_W, POP, POP_RISE, TILE, VIEW_H, VIEW_W } from "./tuning";
+import { DOG_GOES, HERO_H, HERO_W, POP, POP_RISE, TILE, VIEW_H, VIEW_W } from "./tuning";
 
 /** How far the hero and a potato go in each frame of their walk. */
 const STRIDE = 8;
@@ -59,7 +60,7 @@ export function draw(
   part: number,
   time: number,
 ) {
-  const { level, hero, tiles, pops, enemies, passed } = world;
+  const { level, hero, tiles, pops, enemies, passed, condors, dog } = world;
   const x = Math.round(hero.wasX + (hero.x - hero.wasX) * part);
   const y = Math.round(hero.wasY + (hero.y - hero.wasY) * part);
   const camera = Math.round(cameraX(x, level.width, w, left, right));
@@ -122,6 +123,15 @@ export function draw(
     const left = Math.round(x + (HERO_W - s.w) / 2);
     blit(ctx, s, left - camera, y + HERO_H - s.h + down);
   });
+  const between = (was: number, is: number) => Math.round(was + (is - was) * part);
+  for (const llama of level.llamas)
+    blit(ctx, LLAMA, llama.x - camera - LLAMA_LEFT, llama.y + down - LLAMA_TOP);
+  for (const condor of condors) {
+    const at = between(condor.wasX, condor.x);
+    // It beats its wings as it goes, and soars when it waits.
+    const s = frame(CONDOR, condor.x === condor.wasX ? time * 2 : time * 6);
+    blit(ctx, s, at - camera, condor.y + down - CONDOR_TOP);
+  }
   for (const { col, row, age } of pops) {
     const rise = Math.round((age / POP) * POP_RISE);
     blit(ctx, frame(TILES.o, time * SPIN * 2), col * TILE - camera, (row - 1) * TILE + down - rise);
@@ -130,6 +140,18 @@ export function draw(
     const at = Math.round(enemy.wasX + (enemy.x - enemy.wasX) * part);
     const s = enemy.squashed === null ? frame(POTATO.walk, at / WADDLE) : POTATO.squashed[0];
     blit(ctx, facing(s, enemy.facing), at - camera - POTATO_LEFT, enemy.y + down - POTATO_TOP);
+  }
+  if (dog && dog.gone < DOG_GOES) {
+    const at = between(dog.wasX, dog.x);
+    const still = dog.x === dog.wasX || Math.abs(dog.x - dog.wasX) < 0.1;
+    const s =
+      dog.mood === "waiting" ? DOG.sit[0] : still ? DOG.run[0] : frame(DOG.run, at / WADDLE);
+    blit(
+      ctx,
+      facing(s, dog.facing),
+      at - camera - DOG_W / 2,
+      between(dog.wasY, dog.y) + down - DOG_H,
+    );
   }
   const s = facing(heroFrame(world, x), hero.facing);
   blit(ctx, s, x - camera - HERO_LEFT, y + down - HERO_TOP);
