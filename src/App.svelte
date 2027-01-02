@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { canvasOf } from "./art/pixels";
+  import { SOL } from "./art/tiles";
   import { buttonsAt, Controls, type Input, type Point } from "./input";
   import { LEVEL } from "./level";
   import { newWorld, parseLevel, step } from "./sim";
@@ -156,7 +158,7 @@
 <h1 class="sr-only">Super Dude</h1>
 <div class={["game", { touch }]} bind:clientWidth={wide} bind:clientHeight={high} {@attach quiet}>
   <canvas aria-label="Game" {@attach play}></canvas>
-  <p class="coins">S/ {coins}</p>
+  <p class="coins"><img src={canvasOf(SOL).toDataURL()} alt="" />S/ {coins}</p>
   <div class="pad" role="img" aria-label="Direction pad" bind:this={pad} {...padSurface}>
     <svg viewBox="0 0 48 48" shape-rendering="crispEdges" aria-hidden="true">
       <path class="base" d="M16 0h16v16h16v16H32v16H16V32H0V16h16z" />
@@ -192,6 +194,8 @@
 
   .coins {
     position: absolute;
+    display: flex;
+    align-items: center;
     inset-block-start: max(var(--space-3), env(safe-area-inset-top));
     inset-inline-start: max(var(--space-4), env(safe-area-inset-left));
     margin: 0;
@@ -200,6 +204,12 @@
     line-height: var(--leading-none);
     text-shadow: var(--drop) var(--drop) 0 var(--color-shadow);
     pointer-events: none;
+  }
+  .coins img {
+    inline-size: var(--icon);
+    block-size: var(--icon);
+    margin-inline-end: var(--space-2);
+    image-rendering: pixelated;
   }
 
   .pad,

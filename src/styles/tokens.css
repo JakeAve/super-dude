@@ -18,9 +18,12 @@
 
   --text-xl: 1.5rem;
   --weight-bold: 700;
+  --space-2: 0.5rem;
   --space-3: 0.75rem;
   --space-4: 1rem;
   --space-6: 1.5rem;
+  /* The sol sprite is 16 pixels wide, so this keeps it sharp. */
+  --icon: 2rem;
   --circle: 50%;
   --drop: 3px;
 
